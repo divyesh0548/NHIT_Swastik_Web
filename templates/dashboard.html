@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submission Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f5f5;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 28px;
+        }
+        
+        .navigation {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        .navigation a, .navigation span {
+            padding: 10px 20px;
+            background: #007bff;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s ease;
+        }
+        
+        .navigation a:hover {
+            background: #0056b3;
+        }
+        
+        .navigation span {
+            background: #ccc;
+            cursor: not-allowed;
+            color: #666;
+        }
+        
+        .date-info {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .table-wrapper {
+            overflow-x: auto;
+            max-height: calc(100vh - 250px);
+            overflow-y: auto;
+        }
+        
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 13px;
+        }
+        
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px 8px;
+            text-align: center;
+        }
+        
+        th {
+            background-color: #e9ecef;
+            font-weight: 600;
+            color: #333;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        /* Sticky header rows with proper z-index */
+        thead tr:nth-child(1) th {
+            top: 0;
+            z-index: 12;
+        }
+        
+        thead tr:nth-child(2) th {
+            top: 35px; /* Adjust based on your row height */
+            z-index: 11;
+        }
+        
+        thead tr:nth-child(3) th {
+            top: 70px; /* Adjust based on your row height */
+            z-index: 10;
+        }
+        thead tr:nth-child(4) th {
+            top: 105px; /* Adjust based on your row height */
+            z-index: 10;
+        }
+        
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        
+        tr:hover {
+            background-color: #f0f0f0;
+        }
+        
+        .index-column {
+            text-align: center;
+            font-weight: 600;
+            background-color: #e9ecef;
+            min-width: 50px;
+            position: sticky;
+            left: 0;
+            z-index: 6;
+        }
+        
+        .entity-column {
+            text-align: left;
+            font-weight: 600;
+            padding-left: 10px;
+            background-color: #f0f0f0;
+            min-width: 100px;
+            position: sticky;
+            left: 50px;
+            z-index: 5;
+        }
+        
+        /* Sticky index column in header */
+        thead th.index-column {
+            z-index: 16;
+        }
+        
+        /* Sticky entity column in header */
+        thead th.entity-column {
+            z-index: 15;
+        }
+        
+        .tick {
+            color: #28a745;
+            font-size: 22px;
+            font-weight: bold;
+        }
+        
+        .no-tick {
+            color: #999;
+            font-size: 16px;
+        }
+        
+        .no-data {
+            padding: 40px;
+            text-align: center;
+            color: #999;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+        }
+        
+        .no-data h2 {
+            color: #666;
+            margin-bottom: 10px;
+        }
+    </style>
+    
+</head>
+<body>
+    <div class="container">
+        <h1>📋 File Submission Dashboard</h1>
+        
+        <!-- Navigation -->
+        <div class="navigation">
+            <a href="?offset={{ offset + 3 }}">← Previous 3 Days</a>
+            {% if offset > 0 %}
+            <a href="?offset=0">Current 3 Days</a>
+            {% else %}
+            <span>Current 3 Days</span>
+            {% endif %}
+        </div>
+        
+        {% if has_data %}
+        <div class="date-info">
+            Showing data from {{ dates[2].strftime('%d-%b-%Y') }} to {{ dates[0].strftime('%d-%b-%Y') }}
+        </div>
+        
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <!-- Date Row -->
+                    <tr>
+                        <th rowspan="3" class="index-column">Index</th>
+                        <th rowspan="3" class="entity-column">Plaza Name</th>
+                        {% for date in dates %}
+                        <th colspan="6">{{ date.strftime('%A, %d-%b-%Y') }}</th>
+                        {% endfor %}
+                    </tr>
+                    
+                    <!-- Shift Row -->
+                    <tr>
+                        {% for date in dates %}
+                            {% for shift in shifts %}
+                            <th colspan="2">{{ shift.display }}</th>
+                            {% endfor %}
+                        {% endfor %}
+                    </tr>
+                    
+                    <!-- File Type Row -->
+                    <tr>
+                        {% for date in dates %}
+                            {% for shift in shifts %}
+                                {% for file_type in file_types %}
+                                <th>{{ file_type }}</th>
+                                {% endfor %}
+                            {% endfor %}
+                        {% endfor %}
+                    </tr>
+                </thead>
+                
+                <tbody>
+                    {% for entity in entities %}
+                    <tr>
+                        <td class="index-column">{{ loop.index }}</td>
+                        <td class="entity-column">{{ entity|capitalize  }}</td>
+                        
+                        {% for date in dates %}
+                            {% for shift in shifts %}
+                                {% for file_type in file_types %}
+                                <td>
+                                    {% if submission_dict.get((entity, date, shift.code, file_type)) %}
+                                    <span class="tick">✓</span>
+                                    {% else %}
+                                    <span class="no-tick">-</span>
+                                    {% endif %}
+                                </td>
+                                {% endfor %}
+                            {% endfor %}
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="no-data">
+            <h2>No data found</h2>
+            <p>No submissions for {{ dates[2].strftime('%d-%b-%Y') }} to {{ dates[0].strftime('%d-%b-%Y') }}</p>
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>

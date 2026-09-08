@@ -1,0 +1,47 @@
+1
+
+Ineligible exemptions provided to non-commercial local users
+
+2
+
+Ineligible exemptions provided non-local non-commercial users
+
+3
+
+Ineligible exemptions provided to commercial vehicles
+
+4
+
+Local passes wrongly issued to the commercial vehicles
+
+5
+
+ Incorrect fastag issuance by the issuer banks
+
+6
+
+ 50% discounted passes wrongly issued to the commercial vehicles not registered within the district or having a national permit
+
+7
+
+Local passes issued at a lower or zero charge
+
+8
+
+ Local passes issued to the users not owning the vehicle or to users residing beyond 20 kms.
+
+9
+
+Revenue loss due to transactions not getting settled
+
+10
+
+Short imposition of overloading penalty
+
+11
+
+AVC failure to detect the correct class or AVC detecting a higher class, but no violation raised
+
+12
+
+Multiple fastags issued to same vehicle (Tags of lower class) resulting in revenue loss

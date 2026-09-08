@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submissions Dashboard</title>
+    <!-- Libraries for Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        /* Custom Font Face Declarations */
+        @font-face {
+            font-family: 'CustomFont';
+            src: url('{{ url_for("assets", filename="fonts/SharpAndTannan- SemiBold.ttf") }}') format('truetype');
+            font-weight: normal;
+            font-style: normal;
+            font-display: swap; /* Improves loading performance */
+        }
+        
+        /* If you have multiple font weights/styles, add more @font-face rules */
+        /* Example for bold:
+        @font-face {
+            font-family: 'CustomFont';
+            src: url('{{ url_for("assets", filename="fonts/YourFontName-Bold.ttf") }}') format('truetype');
+            font-weight: bold;
+            font-style: normal;
+            font-display: swap;
+        }
+        */
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'CustomFont', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #e6f7f5 0%, #d4f0eb 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #1e2f5f;
+        }
+
+        .container {
+            max-width: 1300px;
+            margin: 0 auto;
+        }
+
+        .top-logos {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px 0;
+        }
+
+        .top-logos img {
+            max-height: 60px;
+            width: auto;
+            object-fit: contain;
+        }
+
+        .top-logos .left-logo {
+            margin-right: auto;
+            max-height: 80px;
+        }
+
+        .top-logos .right-logo {
+            margin-left: auto;
+        }
+
+        .header {
+            text-align: center;
+            color: #1e2f5f;
+            margin-bottom: 40px;
+            background: linear-gradient(135deg, #28bca6 0%, #1fa892 100%);
+            padding: 30px;
+            box-shadow: 0 4px 15px rgba(30, 47, 95, 0.2);
+            border-radius: 8px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            position: relative;
+            color: #1e2f5f;
+        }
+
+        .header-title-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .help-btn {
+            background: #1e2f5f;
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            box-shadow: 0 2px 8px rgba(30, 47, 95, 0.3);
+            width: 100%;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .help-btn:hover {
+            background: #152448;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(30, 47, 95, 0.4);
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            animation: fadeIn 0.3s;
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 10% auto;
+            padding: 30px;
+            border: 2px solid #28bca6;
+            width: 90%;
+            max-width: 600px;
+            box-shadow: 0 4px 20px rgba(30, 47, 95, 0.3);
+            border-radius: 8px;
+            animation: slideDown 0.3s;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #3dd4bc;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            color: #1e2f5f;
+            font-size: 1.5rem;
+        }
+
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 28px;
+            font-weight: bold;
+            color: #28bca6;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        .close-btn:hover {
+            color: #1e2f5f;
+            transform: scale(1.1);
+        }
+
+        .modal-body {
+            color: #1e2f5f;
+            line-height: 1.6;
+            font-size: 1rem;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .header h1 img {
+            height: 10rem;
+            width: 10rem;
+            border-radius: 50%;
+            display: inline-block;
+            vertical-align: middle;
+            object-fit: cover;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.95;
+            color: #1e2f5f;
+            font-weight: 500;
+        }
+
+        .table-container {
+            background: white;
+            border: 1px solid #3dd4bc;
+            padding: 30px;
+            overflow-x: auto;
+            box-shadow: 0 4px 15px rgba(30, 47, 95, 0.15);
+            border-radius: 8px;
+        }
+
+        .table-container h2 {
+            color: #1e2f5f;
+            margin: 0;
+            font-size: 1.8rem;
+            line-height: 1.2;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead {
+            background: linear-gradient(135deg, #1e2f5f 0%, #152448 100%);
+            color: white;
+        }
+
+        th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        th:nth-child(1),
+        th:nth-child(3),
+        th:nth-child(4),
+        th:nth-child(5),
+        th:nth-child(6),
+        th:nth-child(7),
+        th:nth-child(8),
+        th:nth-child(9) {
+            text-align: center;
+        }
+
+        td {
+            padding: 15px;
+            border-bottom: 1px solid #d4f0eb;
+            color: #1e2f5f;
+        }
+
+        td:nth-child(1),
+        td:nth-child(3),
+        td:nth-child(4),
+        td:nth-child(5),
+        td:nth-child(6),
+        td:nth-child(7),
+        td:nth-child(8),
+        td:nth-child(9) {
+            text-align: center;
+        }
+
+
+        tbody tr {
+            background-color: #ffffff;
+        }
+
+        tbody tr:nth-child(even) {
+            background-color: #e6f7f5;
+        }
+
+        tbody tr:hover {
+            background-color: #d4f0eb;
+            transition: background-color 0.2s ease;
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .total-row {
+            background-color: #3dd4bc !important;
+            font-weight: bold;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        .total-row td {
+            border-top: 2px solid #1e2f5f;
+            padding: 15px;
+            color: #1e2f5f;
+        }
+
+        .total-row td:last-child {
+            padding-left: 10px;
+        }
+
+        /* Prevent total row from breaking across pages */
+        tbody tr:last-child {
+            page-break-after: auto;
+        }
+
+        /* Print/PDF export styles */
+        @media print {
+            body {
+                background: white;
+            }
+            
+            .refresh-btn {
+                display: none;
+            }
+            
+            .table-container {
+                box-shadow: none;
+                border: 1px solid #ddd;
+            }
+            
+            table {
+                page-break-inside: auto;
+            }
+            
+            thead {
+                display: table-header-group;
+            }
+            
+            tbody {
+                display: table-row-group;
+            }
+            
+            tbody tr {
+                page-break-inside: avoid;
+                page-break-after: auto;
+            }
+            
+            .total-row {
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+                page-break-after: auto !important;
+                -webkit-region-break-inside: avoid !important;
+            }
+            
+            /* Ensure total row doesn't repeat */
+            tbody tr.total-row {
+                display: table-row !important;
+            }
+            
+            /* Keep last two rows together (last data row + total row) */
+            tbody tr:nth-last-child(2) {
+                page-break-after: avoid;
+            }
+            
+            tbody tr:last-child {
+                page-break-after: auto;
+            }
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #1e2f5f;
+            font-size: 1.2rem;
+        }
+
+        .error {
+            background: #ffe6e6;
+            color: #c33;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-left: 4px solid #c33;
+            border-radius: 4px;
+        }
+
+        .refresh-btn {
+            background: #1e2f5f;
+            color: white;
+            border: none;
+            padding: 10px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            box-shadow: 0 2px 8px rgba(30, 47, 95, 0.3);
+            border-radius: 6px;
+            transition: all 0.3s ease;
+            width: 100%;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .refresh-btn:hover {
+            background: #152448;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(30, 47, 95, 0.4);
+        }
+
+        .date-filter {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: linear-gradient(135deg, #e6f7f5 0%, #d4f0eb 100%);
+            border: 1px solid #3dd4bc;
+            border-radius: 6px;
+        }
+
+        .date-filter label {
+            font-weight: 600;
+            color: #1e2f5f;
+            margin-right: 5px;
+        }
+
+        .date-filter input[type="date"] {
+            padding: 8px 12px;
+            border: 1px solid #3dd4bc;
+            border-radius: 4px;
+            font-size: 0.95rem;
+            background: white;
+            color: #1e2f5f;
+        }
+
+        .date-filter button {
+            background: #1e2f5f;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 6px rgba(30, 47, 95, 0.25);
+        }
+
+        .date-filter button:hover {
+            background: #152448;
+            transform: translateY(-1px);
+            box-shadow: 0 3px 8px rgba(30, 47, 95, 0.35);
+        }
+
+        .date-filter .clear-btn {
+            background: #28bca6;
+            border-color: #28bca6;
+        }
+
+        .date-filter .clear-btn:hover {
+            background: #1fa892;
+        }
+
+        .export-btn {
+            background: #28bca6;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            box-shadow: 0 2px 8px rgba(40, 188, 166, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .export-btn:hover {
+            background: #1fa892;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(40, 188, 166, 0.4);
+        }
+
+        .section-header {
+            background: linear-gradient(135deg, #1e2f5f 0%, #152448 100%);
+            color: white;
+            padding: 20px 30px;
+            margin: 30px 0 20px 0;
+            border-radius: 8px;
+            font-size: 1.5rem;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(30, 47, 95, 0.2);
+        }
+
+        .section-header:first-of-type {
+            margin-top: 0;
+        }
+
+        .section-container {
+            margin-bottom: 40px;
+        }
+
+        @media (max-width: 768px) {
+            .top-logos {
+                flex-direction: column;
+                gap: 15px;
+                padding: 10px 0;
+            }
+
+            .top-logos img {
+                max-height: 50px;
+            }
+
+            .top-logos .left-logo,
+            .top-logos .right-logo {
+                margin: 0;
+            }
+
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .table-container {
+                padding: 15px;
+            }
+
+            th, td {
+                padding: 10px;
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="top-logos">
+            <img src="{{ url_for('assets', filename='S&T_logo.png') }}" alt="S&T Logo" class="left-logo">
+            <img src="{{ url_for('assets', filename='client_logo.png') }}" alt="Client Logo" class="right-logo">
+        </div>
+        <div class="header">
+            <h1>
+                <span class="header-title-wrapper">
+                    <img src="{{ url_for('assets', filename='Swastik_new.png') }}" alt="Swastik Logo">
+                    Swastik | Agentic AI for Plaza Operations
+                </span>
+            </h1>
+            <!-- <p>Summary Highlighting Non-Alignment of Fastag Issuance with Gross Vehicle Weight</p> -->
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; margin-bottom: 16px;">
+            <a href="/exemption-violations" class="export-btn" style="text-decoration: none; display: inline-flex; align-items: center;">
+                Exemption Violations
+            </a>
+        </div>
+
+        <!-- Help Modal -->
+        <div id="helpModal" class="modal" onclick="closeHelpModalOnBackdrop(event)">
+            <div class="modal-content" onclick="event.stopPropagation()">
+                <div class="modal-header">
+                    <h2>Info</h2>
+                    <button class="close-btn" onclick="closeHelpModal()">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p>Using advanced data analytics, S&TA performs a comparative analysis between the Gross Vehicle Weight (GVW) recorded on FASTags issued by banks and the GVW registered for the same vehicles in the RTO database (Parivahan.gov.in). Vehicle-wise data is extracted and matched using registration numbers as unique identifiers. Any variance between the bank-assigned GVW and the RTO-recorded GVW is flagged as an exception. These exceptions are further analyzed to assess the accuracy of FASTag issuance and compliance with prescribed vehicle classification norms.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; gap: 20px;">
+                <h2 style="margin: 0; line-height: 1.2; font-size: 1.5rem;">Plaza-wise Potential Recovery on account of Incorrect FASTag (Basis - Gross Vehicle Weight)</h2>
+                <div style="display: flex; align-items: flex-start; gap: 10px;">
+                    <button class="export-btn" onclick="exportToPDF()" title="Export to PDF">
+                        📄 Export PDF
+                    </button>
+                    <button class="export-btn" onclick="exportToExcel()" title="Export to Excel">
+                        📊 Export Excel
+                    </button>
+                    <button class="help-btn" onclick="openHelpModal()">Know More</button>
+                </div>
+            </div>
+
+            <div class="date-filter">
+                <label for="date-from">From:</label>
+                <input type="date" id="date-from" onchange="applyDateFilter()">
+                
+                <label for="date-to">To:</label>
+                <input type="date" id="date-to" onchange="applyDateFilter()">
+                
+                <button onclick="applyDateFilter()">Apply Filter</button>
+                <button class="clear-btn" onclick="clearDateFilter()">Clear</button>
+            </div>
+
+            <div id="error-message" class="error" style="display: none;"></div>
+            <div id="table-content">
+                <div class="loading">Loading data...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize date filters with earliest and newest dates
+        async function initializeDateFilters() {
+            try {
+                // Fetch data without filters to get date range
+                const dataResponse = await fetch('/api/dashboard-data');
+                const data = await dataResponse.json();
+
+                if (data.status === 'success' && data.min_date && data.max_date) {
+                    // Set date inputs with earliest and newest dates
+                    document.getElementById('date-from').value = data.min_date;
+                    document.getElementById('date-to').value = data.max_date;
+                }
+            } catch (error) {
+                console.error('Error initializing date filters:', error);
+            }
+        }
+
+        // Fetch dashboard data with optional date filtering
+        async function fetchDashboardData() {
+            try {
+                document.getElementById('error-message').style.display = 'none';
+                
+                // Get date filter values
+                const dateFrom = document.getElementById('date-from').value;
+                const dateTo = document.getElementById('date-to').value;
+                
+                // Build query string
+                let url = '/api/dashboard-data';
+                const params = new URLSearchParams();
+                if (dateFrom) params.append('date_from', dateFrom);
+                if (dateTo) params.append('date_to', dateTo);
+                if (params.toString()) {
+                    url += '?' + params.toString();
+                }
+                
+                // Fetch table data
+                const dataResponse = await fetch(url);
+                const data = await dataResponse.json();
+
+                if (data.status === 'success') {
+                    displayTable(data.data, data.total_shifts_processed, data.total_exceptions, data.total_exception_value, data.total_transactions, data.total_revenue, data.total_violation_amt, data.total_manual_violation);
+                } else {
+                    showError(data.error || 'Failed to fetch data');
+                }
+            } catch (error) {
+                showError('Error fetching dashboard data: ' + error.message);
+            }
+        }
+
+        function applyDateFilter() {
+            fetchDashboardData();
+        }
+
+        function clearDateFilter() {
+            document.getElementById('date-from').value = '';
+            document.getElementById('date-to').value = '';
+            fetchDashboardData();
+        }
+
+        function normalizePlazaName(plazaName) {
+            return (plazaName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        }
+
+        // Bank plaza lists (case-insensitive matching with normalized plaza names)
+        const IDFC_BANK_PLAZAS = ['aroli', 'Balibhasa', 'Bankapur', 'Bassi', 'Boharipar', 'Chalageri', 'Dahalapara', 'Daroda', 'Dhaneshwar', 'Faridpur', 'Hattargi', 'Hebbalu', 'Kelapur', 'Khemana', 'Kherwasani', 'Kognoli', 'Madapam', 'Madai', 'Maigalganj', 'Mohtara', 'Usaka', 'Undavariya', 'Raksha', 'Raibha', 'Pullur'].map(normalizePlazaName);
+        const ICICI_BANK_PLAZAS = ['Khawasa', 'Bahadrabad', 'Tarapongi', 'Bhojpuree', 'Veeravalli', 'Dukkavanipalem', 'Gadanki', 'Marripalem'].map(normalizePlazaName);
+        const YES_BANK_PLAZAS = ['Galia', 'Patgaon', 'Chhapar', 'Mudhipar', 'Mahasamudram', 'Nathavalasa'].map(normalizePlazaName);
+        const AXIS_BANK_PLAZAS = ['Odhakipaipkhar', 'Odhaki Paipkhar', 'Odhaki_Paipkhar'].map(normalizePlazaName);
+
+        function isIDFCBankPlaza(plazaName) {
+            if (!plazaName) return false;
+            return IDFC_BANK_PLAZAS.includes(normalizePlazaName(plazaName));
+        }
+
+        function isICICIBankPlaza(plazaName) {
+            if (!plazaName) return false;
+            return ICICI_BANK_PLAZAS.includes(normalizePlazaName(plazaName));
+        }
+
+        function isYesBankPlaza(plazaName) {
+            if (!plazaName) return false;
+            return YES_BANK_PLAZAS.includes(normalizePlazaName(plazaName));
+        }
+
+        function isAxisBankPlaza(plazaName) {
+            if (!plazaName) return false;
+            return AXIS_BANK_PLAZAS.includes(normalizePlazaName(plazaName));
+        }
+
+        // Store current data for export
+        let currentDashboardData = null;
+        let currentSectionData = { idfc: [], icici: [], yes: [], axis: [] };
+
+        function displayTable(data, totalShiftsProcessedFromAPI, totalExceptionsFromAPI, totalExceptionValueFromAPI, totalTransactionsFromAPI, totalRevenueFromAPI, totalViolationAmtFromAPI, totalManualViolationFromAPI) {
+            const tableContent = document.getElementById('table-content');
+            
+            // Store data for export
+            currentDashboardData = {
+                data: data,
+                totals: {
+                    shifts: totalShiftsProcessedFromAPI,
+                    exceptions: totalExceptionsFromAPI,
+                    exceptionValue: totalExceptionValueFromAPI,
+                    transactions: totalTransactionsFromAPI,
+                    revenue: totalRevenueFromAPI,
+                    violationAmt: totalViolationAmtFromAPI,
+                    manualViolation: totalManualViolationFromAPI
+                }
+            };
+            
+            if (!data || data.length === 0) {
+                tableContent.innerHTML = '<p style="text-align: center; color: #999; padding: 40px;">No data available for selected date range</p>';
+                currentSectionData = { idfc: [], icici: [], yes: [], axis: [] };
+                return;
+            }
+
+            // Helper function to format number with commas and no decimals
+            function formatNumber(num) {
+                return Math.round(num).toLocaleString('en-IN');
+            }
+            
+            // Helper function to format revenue in lacs (divide by 100000) with Indian number format
+            function formatRevenueInLacs(revenue) {
+                if (!revenue || revenue === 0) return '-';
+                const revenueInLacs = revenue / 100000;
+                // Format with commas for Indian number system
+                return revenueInLacs.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            // Split data into IDFC Bank, ICICI Bank, Yes Bank and Axis Bank
+            const idfcBankData = [];
+            const iciciBankData = [];
+            const yesBankData = [];
+            const axisBankData = [];
+
+            data.forEach(row => {
+                if (isIDFCBankPlaza(row.plaza_name)) {
+                    idfcBankData.push(row);
+                } else if (isICICIBankPlaza(row.plaza_name)) {
+                    iciciBankData.push(row);
+                } else if (isYesBankPlaza(row.plaza_name)) {
+                    yesBankData.push(row);
+                } else if (isAxisBankPlaza(row.plaza_name)) {
+                    axisBankData.push(row);
+                }
+            });
+
+            // Sort function for Round of Acquisition (1st, 2nd, 3rd)
+            function sortByRoundOfAcquisition(a, b) {
+                const roundA = (a.round_of_acquisition || '').toLowerCase().trim();
+                const roundB = (b.round_of_acquisition || '').toLowerCase().trim();
+                
+                // Define order: 1st, 2nd, 3rd
+                const order = { '1st': 1, '2nd': 2, '3rd': 3 };
+                
+                const orderA = order[roundA] || 999; // Put unknown values at the end
+                const orderB = order[roundB] || 999;
+                
+                // If same round, sort alphabetically by plaza name
+                if (orderA === orderB) {
+                    return (a.plaza_name || '').localeCompare(b.plaza_name || '');
+                }
+                
+                return orderA - orderB;
+            }
+
+            // Sort all bank arrays by Round of Acquisition
+            idfcBankData.sort(sortByRoundOfAcquisition);
+            iciciBankData.sort(sortByRoundOfAcquisition);
+            yesBankData.sort(sortByRoundOfAcquisition);
+            axisBankData.sort(sortByRoundOfAcquisition);
+
+            // Store section data for export
+            currentSectionData = {
+                idfc: idfcBankData,
+                icici: iciciBankData,
+                yes: yesBankData,
+                axis: axisBankData
+            };
+
+            // Function to generate table HTML for a section
+            function generateTableHTML(sectionData, sectionName) {
+                if (sectionData.length === 0) {
+                    return `
+                        <div class="section-container">
+                            <div class="section-header">${sectionName}</div>
+                            <p style="text-align: center; color: #999; padding: 40px;">No data available for ${sectionName}</p>
+                        </div>
+                    `;
+            }
+
+            let html = `
+                    <div class="section-container">
+                        <div class="section-header">${sectionName}</div>
+                <table>
+                    <thead>
+                        <tr>
+                                    <th style="width: 8%;">Sr. No.</th>
+                                    <th style="width: 12%;">Plaza Name</th>
+                                    <th style="width: 12%;">Round of Acquisition</th>
+                                    <th style="width: 12%;">No. of Toll Counts</th>
+                                    <th style="width: 12%;">Revenue Verified (in lacs)</th>
+                                    <th style="width: 12%;">Exceptions Generated</th>
+                                    <th style="width: 20%;">Potential Recovery (in Rs.)</th>
+                                    <th style="width: 12%;">Approved Violations (in Rs.)</th>
+                                    <th style="width: 12%;">Manual Violations Raised (in Rs.)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+                // Calculate totals for this section
+                let sectionTotalExceptionValue = 0;
+                let sectionTotalExceptions = 0;
+                let sectionTotalTransactions = 0;
+                let sectionTotalRevenue = 0;
+                let sectionTotalViolationAmt = 0;
+                let sectionTotalManualViolation = 0;
+
+                sectionData.forEach((row, index) => {
+                // Format plaza name: capitalize first letter and remove special characters (keep spaces)
+                let formattedName = row.plaza_name || '';
+                formattedName = formattedName.charAt(0).toUpperCase() + formattedName.slice(1);
+                formattedName = formattedName.replace(/[^a-zA-Z0-9 ]/g, ''); // Remove special chars, keep spaces
+                formattedName = formattedName.replace(/\s+/g, ' ').trim(); // Normalize multiple spaces to single space
+                    
+                    // Get round of acquisition
+                    const roundOfAcquisition = row.round_of_acquisition || '';
+                
+                // Format exception_value as integer with commas
+                const exceptionValue = row.exception_value !== undefined && row.exception_value !== null 
+                    ? parseFloat(row.exception_value) 
+                    : 0;
+                const exceptions = row.exceptions !== undefined && row.exceptions !== null 
+                    ? parseInt(row.exceptions) 
+                    : 0;
+                const transactions = row.total_transactions !== undefined && row.total_transactions !== null 
+                    ? parseInt(row.total_transactions) 
+                    : 0;
+                    const revenue = row.revenue !== undefined && row.revenue !== null 
+                        ? parseInt(row.revenue) 
+                        : 0;
+                    const violationAmt = row.violation_amt !== undefined && row.violation_amt !== null 
+                        ? parseFloat(row.violation_amt) 
+                        : 0;
+                    const manualViolation = row.manual_violation !== undefined && row.manual_violation !== null 
+                        ? parseFloat(row.manual_violation) 
+                        : 0;
+                    
+                    // Add to section totals
+                    sectionTotalExceptionValue += exceptionValue;
+                    sectionTotalExceptions += exceptions;
+                    sectionTotalTransactions += transactions;
+                    sectionTotalRevenue += revenue;
+                    sectionTotalViolationAmt += violationAmt;
+                    sectionTotalManualViolation += manualViolation;
+                
+                html += `
+                    <tr>
+                        <td>${index + 1}</td>
+                        <td><strong>${formattedName}</strong></td>
+                            <td>${roundOfAcquisition}</td>
+                        <td>${formatNumber(transactions)}</td>
+                            <td>${formatRevenueInLacs(revenue)}</td>
+                            <td>${formatNumber(exceptions)}</td>
+                        <td>${formatNumber(exceptionValue)}</td>
+                            <td>${violationAmt > 0 ? formatNumber(violationAmt) : '-'}</td>
+                            <td>${manualViolation > 0 ? formatNumber(manualViolation) : '-'}</td>
+                    </tr>
+                `;
+            });
+
+                // Add total row for this section
+            html += `
+                    <tr class="total-row">
+                            <td colspan="3" style="text-align: left; padding-left: 135px; font-weight: bold;">Total:</td>
+                            <td style="text-align: center;">${formatNumber(sectionTotalTransactions)}</td>
+                            <td style="text-align: center;">${formatRevenueInLacs(sectionTotalRevenue)}</td>
+                            <td style="text-align: center;">${formatNumber(sectionTotalExceptions)}</td>
+                            <td style="text-align: center; padding-left: 0;">${formatNumber(sectionTotalExceptionValue)}</td>
+                            <td style="text-align: center;">${sectionTotalViolationAmt > 0 ? formatNumber(sectionTotalViolationAmt) : '-'}</td>
+                            <td style="text-align: center;">${sectionTotalManualViolation > 0 ? formatNumber(sectionTotalManualViolation) : '-'}</td>
+                    </tr>
+                    </tbody>
+                </table>
+                </div>
+            `;
+
+                return html;
+            }
+
+            // Generate HTML for both sections
+            let html = '';
+            html += generateTableHTML(idfcBankData, 'Part A : IDFC First Bank');
+            html += generateTableHTML(iciciBankData, 'Part B : ICICI Bank');
+            html += generateTableHTML(yesBankData, 'Part C : Yes Bank');
+            html += generateTableHTML(axisBankData, 'Part D : Axis Bank');
+
+            tableContent.innerHTML = html;
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+        }
+
+        // Initialize date filters and load data on page load
+        async function initializePage() {
+            await initializeDateFilters();
+        fetchDashboardData();
+        }
+        
+        initializePage();
+
+        // Auto-refresh every 2 minutes
+        setInterval(fetchDashboardData, 120000);
+
+        // Help Modal Functions
+        function openHelpModal() {
+            document.getElementById('helpModal').style.display = 'block';
+            document.body.style.overflow = 'hidden'; // Prevent background scrolling
+        }
+
+        function closeHelpModal() {
+            document.getElementById('helpModal').style.display = 'none';
+            document.body.style.overflow = 'auto'; // Restore scrolling
+        }
+
+        function closeHelpModalOnBackdrop(event) {
+            // Close modal if clicking on the backdrop (not the content)
+            if (event.target.id === 'helpModal') {
+                closeHelpModal();
+            }
+        }
+
+        // Close modal on Escape key
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeHelpModal();
+            }
+        });
+
+        // Export to PDF function
+        function exportToPDF() {
+            if (!currentDashboardData || !currentSectionData) {
+                alert('No data available to export. Please wait for data to load.');
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('landscape', 'mm', 'a4');
+            
+            // Title
+            doc.setFontSize(16);
+            doc.text('Plaza-wise Potential Recovery on account of Incorrect FASTag', 14, 15);
+            doc.setFontSize(10);
+            const dateFrom = document.getElementById('date-from').value;
+            const dateTo = document.getElementById('date-to').value;
+            if (dateFrom || dateTo) {
+                doc.text(`Date Range: ${dateFrom || 'Start'} to ${dateTo || 'End'}`, 14, 22);
+            }
+
+            let startY = 30;
+
+            // Helper function to format numbers
+            function formatNumber(num) {
+                return Math.round(num).toLocaleString('en-IN');
+            }
+
+            function formatRevenueInLacs(revenue) {
+                if (!revenue || revenue === 0) return '-';
+                const revenueInLacs = revenue / 100000;
+                return revenueInLacs.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            // Export each section
+            const sections = [
+                { name: 'Part A : IDFC First Bank', data: currentSectionData.idfc },
+                { name: 'Part B : ICICI Bank Plazas', data: currentSectionData.icici },
+                { name: 'Part C : Yes Bank', data: currentSectionData.yes },
+                { name: 'Part D : Axis Bank', data: currentSectionData.axis }
+            ];
+
+            sections.forEach((section, sectionIdx) => {
+                if (section.data.length === 0) return;
+
+                // Section header
+                if (startY > 180) {
+                    doc.addPage();
+                    startY = 15;
+                }
+                doc.setFontSize(12);
+                doc.setFont(undefined, 'bold');
+                doc.text(section.name, 14, startY);
+                startY += 8;
+
+                // Prepare table data
+                const tableData = [];
+                let sectionTotalExceptionValue = 0;
+                let sectionTotalExceptions = 0;
+                let sectionTotalTransactions = 0;
+                let sectionTotalRevenue = 0;
+                let sectionTotalViolationAmt = 0;
+                let sectionTotalManualViolation = 0;
+
+                section.data.forEach((row, index) => {
+                    const exceptionValue = parseFloat(row.exception_value || 0);
+                    const exceptions = parseInt(row.exceptions || 0);
+                    const transactions = parseInt(row.total_transactions || 0);
+                    const revenue = parseInt(row.revenue || 0);
+                    const violationAmt = parseFloat(row.violation_amt || 0);
+                    const manualViolation = parseFloat(row.manual_violation || 0);
+
+                    sectionTotalExceptionValue += exceptionValue;
+                    sectionTotalExceptions += exceptions;
+                    sectionTotalTransactions += transactions;
+                    sectionTotalRevenue += revenue;
+                    sectionTotalViolationAmt += violationAmt;
+                    sectionTotalManualViolation += manualViolation;
+
+                    let formattedName = (row.plaza_name || '').charAt(0).toUpperCase() + (row.plaza_name || '').slice(1);
+                    formattedName = formattedName.replace(/[^a-zA-Z0-9 ]/g, '');
+
+                    tableData.push([
+                        (index + 1).toString(),
+                        formattedName,
+                        row.round_of_acquisition || '',
+                        formatNumber(transactions),
+                        formatRevenueInLacs(revenue),
+                        formatNumber(exceptions),
+                        formatNumber(exceptionValue),
+                        violationAmt > 0 ? formatNumber(violationAmt) : '-',
+                        manualViolation > 0 ? formatNumber(manualViolation) : '-'
+                    ]);
+                });
+
+                // Add total row
+                tableData.push([
+                    '',
+                    'Total',
+                    '',
+                    formatNumber(sectionTotalTransactions),
+                    formatRevenueInLacs(sectionTotalRevenue),
+                    formatNumber(sectionTotalExceptions),
+                    formatNumber(sectionTotalExceptionValue),
+                    sectionTotalViolationAmt > 0 ? formatNumber(sectionTotalViolationAmt) : '-',
+                    sectionTotalManualViolation > 0 ? formatNumber(sectionTotalManualViolation) : '-'
+                ]);
+
+                // Add table
+                doc.autoTable({
+                    startY: startY,
+                    head: [['Sr. No.', 'Plaza Name', 'Round of Acquisition', 'No. of Toll Counts', 'Revenue Verified (in lacs)', 'Exceptions Generated', 'Potential Recovery (in Rs.)', 'Approved Violations (in Rs.)', 'Manual violations raised (in Rs.)']],
+                    body: tableData,
+                    theme: 'striped',
+                    headStyles: { fillColor: [30, 47, 95], textColor: 255, fontStyle: 'bold' },
+                    styles: { fontSize: 7 },
+                    margin: { left: 14, right: 14 },
+                    didDrawPage: function(data) {
+                        startY = data.cursor.y + 5;
+                    }
+                });
+
+                startY = doc.lastAutoTable.finalY + 10;
+            });
+
+            // Generate filename
+            const filename = `Dashboard_Export_${dateFrom || 'all'}_${dateTo || 'all'}_${new Date().toISOString().split('T')[0]}.pdf`;
+            doc.save(filename);
+        }
+
+        // Export to Excel function
+        function exportToExcel() {
+            if (!currentDashboardData || !currentSectionData) {
+                alert('No data available to export. Please wait for data to load.');
+                return;
+            }
+
+            const wb = XLSX.utils.book_new();
+
+            // Helper function to format numbers
+            function formatNumber(num) {
+                return Math.round(num).toLocaleString('en-IN');
+            }
+
+            function formatRevenueInLacs(revenue) {
+                if (!revenue || revenue === 0) return '-';
+                const revenueInLacs = revenue / 100000;
+                return revenueInLacs.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            // Export each section
+            const sections = [
+                { name: 'Part A - IDFC First Bank', data: currentSectionData.idfc },
+                { name: 'Part B - ICICI Bank Plazas', data: currentSectionData.icici },
+                { name: 'Part C - Yes Bank', data: currentSectionData.yes },
+                { name: 'Part D - Axis Bank', data: currentSectionData.axis }
+            ];
+
+            sections.forEach((section) => {
+                if (section.data.length === 0) return;
+
+                const wsData = [];
+                
+                // Header row
+                wsData.push(['Sr. No.', 'Plaza Name', 'Round of Acquisition', 'No. of Toll Counts', 'Revenue Verified (in lacs)', 'Exceptions Generated', 'Potential Recovery (in Rs.)', 'Approved Violations (in Rs.)', 'Manual violations raised (in Rs.)']);
+
+                let sectionTotalExceptionValue = 0;
+                let sectionTotalExceptions = 0;
+                let sectionTotalTransactions = 0;
+                let sectionTotalRevenue = 0;
+                let sectionTotalViolationAmt = 0;
+                let sectionTotalManualViolation = 0;
+
+                // Data rows
+                section.data.forEach((row, index) => {
+                    const exceptionValue = parseFloat(row.exception_value || 0);
+                    const exceptions = parseInt(row.exceptions || 0);
+                    const transactions = parseInt(row.total_transactions || 0);
+                    const revenue = parseInt(row.revenue || 0);
+                    const violationAmt = parseFloat(row.violation_amt || 0);
+                    const manualViolation = parseFloat(row.manual_violation || 0);
+
+                    sectionTotalExceptionValue += exceptionValue;
+                    sectionTotalExceptions += exceptions;
+                    sectionTotalTransactions += transactions;
+                    sectionTotalRevenue += revenue;
+                    sectionTotalViolationAmt += violationAmt;
+                    sectionTotalManualViolation += manualViolation;
+
+                    let formattedName = (row.plaza_name || '').charAt(0).toUpperCase() + (row.plaza_name || '').slice(1);
+                    formattedName = formattedName.replace(/[^a-zA-Z0-9 ]/g, '');
+
+                    wsData.push([
+                        index + 1,
+                        formattedName,
+                        row.round_of_acquisition || '',
+                        transactions,
+                        revenue > 0 ? formatRevenueInLacs(revenue) : '-',
+                        exceptions,
+                        exceptionValue,
+                        violationAmt > 0 ? violationAmt : '-',
+                        manualViolation > 0 ? manualViolation : '-'
+                    ]);
+                });
+
+                // Total row
+                wsData.push([
+                    '',
+                    'Total',
+                    '',
+                    sectionTotalTransactions,
+                    sectionTotalRevenue > 0 ? formatRevenueInLacs(sectionTotalRevenue) : '-',
+                    sectionTotalExceptions,
+                    sectionTotalExceptionValue,
+                    sectionTotalViolationAmt > 0 ? sectionTotalViolationAmt : '-',
+                    sectionTotalManualViolation > 0 ? sectionTotalManualViolation : '-'
+                ]);
+
+                const ws = XLSX.utils.aoa_to_sheet(wsData);
+                
+                // Set column widths
+                ws['!cols'] = [
+                    { wch: 8 },
+                    { wch: 20 },
+                    { wch: 20 },
+                    { wch: 18 },
+                    { wch: 25 },
+                    { wch: 20 },
+                    { wch: 25 },
+                    { wch: 25 },
+                    { wch: 25 }
+                ];
+
+                XLSX.utils.book_append_sheet(wb, ws, section.name);
+            });
+
+            // Generate filename
+            const dateFrom = document.getElementById('date-from').value;
+            const dateTo = document.getElementById('date-to').value;
+            const filename = `Dashboard_Export_${dateFrom || 'all'}_${dateTo || 'all'}_${new Date().toISOString().split('T')[0]}.xlsx`;
+            
+            XLSX.writeFile(wb, filename);
+        }
+    </script>
+</body>
+</html>

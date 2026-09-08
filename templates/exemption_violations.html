@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exceptions Generated</title>
+    <style>
+        @font-face {
+            font-family: 'CustomFont';
+            src: url('{{ url_for("assets", filename="fonts/SharpAndTannan- SemiBold.ttf") }}') format('truetype');
+            font-weight: normal;
+            font-style: normal;
+            font-display: swap;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'CustomFont', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #e6f7f5 0%, #d4f0eb 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #1e2f5f;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .top-logos {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px 0;
+        }
+
+        .top-logos img {
+            max-height: 60px;
+            width: auto;
+            object-fit: contain;
+        }
+
+        .top-logos .left-logo {
+            margin-right: auto;
+            max-height: 80px;
+        }
+
+        .top-logos .right-logo {
+            margin-left: auto;
+        }
+
+        .header {
+            text-align: center;
+            color: #1e2f5f;
+            margin-bottom: 24px;
+            background: linear-gradient(135deg, #28bca6 0%, #1fa892 100%);
+            padding: 30px;
+            box-shadow: 0 4px 15px rgba(30, 47, 95, 0.2);
+            border-radius: 8px;
+        }
+
+        .header h1 {
+            font-size: 2.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            color: #1e2f5f;
+        }
+
+        .header-title-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .header h1 img {
+            height: 10rem;
+            width: 10rem;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .page-subtitle {
+            text-align: center;
+            font-size: 1.05rem;
+            color: #1e2f5f;
+            font-weight: 500;
+            margin: -8px 0 24px;
+        }
+
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .nav-btn,
+        .action-btn {
+            background: #1e2f5f;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(30, 47, 95, 0.3);
+            font-family: inherit;
+        }
+
+        .nav-btn:hover,
+        .action-btn:hover {
+            background: #152448;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(30, 47, 95, 0.4);
+        }
+
+        .action-btn.teal {
+            background: #28bca6;
+        }
+
+        .action-btn.teal:hover {
+            background: #1fa892;
+        }
+
+        .search-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            min-width: 220px;
+            max-width: 360px;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid #3dd4bc;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            color: #1e2f5f;
+            background: white;
+            font-family: inherit;
+        }
+
+        .search-box input:focus {
+            outline: none;
+            border-color: #1e2f5f;
+            box-shadow: 0 0 0 3px rgba(40, 188, 166, 0.2);
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+            align-items: stretch;
+        }
+
+        .summary-card {
+            background: white;
+            border: 1px solid #3dd4bc;
+            border-radius: 8px;
+            padding: 14px 16px;
+            box-shadow: 0 2px 10px rgba(30, 47, 95, 0.1);
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .summary-card .code {
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            color: white;
+            background: #1e2f5f;
+            padding: 4px 8px;
+            border-radius: 4px;
+            flex-shrink: 0;
+            line-height: 1.2;
+        }
+
+        .summary-card .label {
+            font-size: 0.92rem;
+            color: #1e2f5f;
+            line-height: 1.45;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            white-space: normal;
+        }
+
+        .panel {
+            background: white;
+            border: 1px solid #3dd4bc;
+            padding: 24px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(30, 47, 95, 0.15);
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .panel h2 {
+            color: #1e2f5f;
+            font-size: 1.4rem;
+            margin-bottom: 6px;
+        }
+
+        .panel .subtitle {
+            color: #5a6a8a;
+            font-size: 0.92rem;
+            margin-bottom: 18px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            border: 1px solid #d4f0eb;
+            border-radius: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 1100px;
+        }
+
+        thead {
+            background: linear-gradient(135deg, #1e2f5f 0%, #152448 100%);
+            color: white;
+        }
+
+        th {
+            padding: 12px 10px;
+            text-align: center;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+
+        th.plaza-col,
+        td.plaza-col {
+            text-align: left;
+            position: sticky;
+            left: 0;
+            z-index: 3;
+            min-width: 150px;
+        }
+
+        th.plaza-col {
+            z-index: 4;
+            background: #1e2f5f;
+        }
+
+        th.total-col {
+            background: #152448;
+            color: white;
+            font-weight: 700;
+        }
+
+        td.total-col {
+            font-weight: 700;
+            color: #1e2f5f;
+            background: #c5ebe4 !important;
+            border-left: 2px solid #28bca6;
+        }
+
+        tbody tr:nth-child(even) td.total-col {
+            background: #b5e4db !important;
+        }
+
+        tbody tr:hover td.total-col {
+            background: #9fd9ce !important;
+        }
+
+        tfoot td {
+            padding: 11px 10px;
+            text-align: center;
+            font-weight: 700;
+            color: white;
+            background: #1e2f5f !important;
+            border-top: 2px solid #28bca6;
+        }
+
+        tfoot td.plaza-col {
+            text-align: left;
+            position: sticky;
+            left: 0;
+            z-index: 3;
+            background: #1e2f5f !important;
+        }
+
+        tfoot td.total-col {
+            background: #28bca6 !important;
+            color: white;
+            border-left: 2px solid #1fa892;
+        }
+
+        td {
+            padding: 11px 10px;
+            border-bottom: 1px solid #d4f0eb;
+            color: #1e2f5f;
+            text-align: center;
+            font-size: 0.9rem;
+        }
+
+        td.plaza-col {
+            background: #ffffff;
+            font-weight: 600;
+            border-right: 1px solid #d4f0eb;
+        }
+
+        tbody tr:nth-child(even) td {
+            background-color: #e6f7f5;
+        }
+
+        tbody tr:nth-child(even) td.plaza-col {
+            background-color: #e6f7f5;
+        }
+
+        tbody tr:hover td {
+            background-color: #d4f0eb;
+        }
+
+        tbody tr:hover td.plaza-col {
+            background-color: #d4f0eb;
+        }
+
+        tbody tr.hidden {
+            display: none;
+        }
+
+        td.zero {
+            color: #8a97b0;
+        }
+
+        .footer-note {
+            margin-top: 14px;
+            font-size: 0.85rem;
+            color: #5a6a8a;
+        }
+
+        @media (max-width: 768px) {
+            .summary-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 1.5rem;
+                flex-direction: column;
+            }
+
+            .header h1 img {
+                height: 6rem;
+                width: 6rem;
+            }
+
+            .panel {
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="top-logos">
+            <img src="{{ url_for('assets', filename='S&T_logo.png') }}" alt="S&T Logo" class="left-logo">
+            <img src="{{ url_for('assets', filename='client_logo.png') }}" alt="Client Logo" class="right-logo">
+        </div>
+
+        <div class="header">
+            <h1>
+                <span class="header-title-wrapper">
+                    <img src="{{ url_for('assets', filename='Swastik_new.png') }}" alt="Swastik Logo">
+                    Swastik | Exceptions Dashboard
+                </span>
+            </h1>
+        </div>
+        <p class="page-subtitle">Plaza-wise exceptions findings</p>
+
+        <div class="toolbar">
+            <a href="/dashboard2" class="nav-btn">← Back to Dashboard</a>
+            <div class="search-box">
+                <input type="text" id="plaza-search" placeholder="Search plaza..." oninput="filterPlazas()">
+            </div>
+            <button class="action-btn teal" onclick="window.scrollTo({ top: document.getElementById('plaza-matrix').offsetTop - 20, behavior: 'smooth' })">
+                View Plaza Matrix
+            </button>
+        </div>
+
+        <div class="summary-grid" id="summary-grid"></div>
+
+        <div class="panel" id="plaza-matrix">
+            <h2>Plaza-wise Findings</h2>
+            <p class="subtitle">All 40 plazas in one list.</p>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr id="table-head"></tr>
+                    </thead>
+                    <tbody id="table-body"></tbody>
+                    <tfoot>
+                        <tr id="table-foot"></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const FINDINGS = [
+            { code: 'F01', short: 'Non-comm. local exemptions', full: 'Ineligible exemptions provided to non-commercial local users' },
+            { code: 'F02', short: 'Non-local non-comm. exemptions', full: 'Ineligible exemptions provided to non-local non-commercial users' },
+            { code: 'F03', short: 'Commercial vehicle exemptions', full: 'Ineligible exemptions provided to commercial vehicles' },
+            { code: 'F04', short: 'Local passes to commercial', full: 'Local passes wrongly issued to commercial vehicles' },
+            { code: 'F05', short: 'Incorrect FASTag issuance', full: 'Incorrect FASTag issuance by the issuer banks' },
+            { code: 'F06', short: 'Wrong 50% discount passes', full: '50% discounted passes wrongly issued to commercial vehicles not registered within the district or having a national permit' },
+            { code: 'F07', short: 'Undercharged local passes', full: 'Local passes issued at a lower or zero charge' },
+            { code: 'F08', short: 'Invalid local pass holders', full: 'Local passes issued to users not owning the vehicle or residing beyond 20 km' },
+            { code: 'F09', short: 'Unsettled transactions', full: 'Revenue loss due to transactions not getting settled' },
+            { code: 'F10', short: 'Short overloading penalty', full: 'Short imposition of overloading penalty' },
+            { code: 'F11', short: 'AVC class mismatch', full: 'AVC failure to detect the correct class, or higher class detected but no violation raised' },
+            { code: 'F12', short: 'Multiple lower-class tags', full: 'Multiple FASTags issued to same vehicle (lower class tags) resulting in revenue loss' }
+        ];
+
+        const PLAZAS = [
+            'Dhaneshwar', 'Aroli', 'Bassi', 'Hattargi', 'Kognoli', 'Raibha', 'Raksha', 'Kelapur',
+            'Daroda', 'Pullur', 'Undavariya', 'Khemana', 'Odhaki Paipkhar', 'Kherwasani', 'Mohtara',
+            'Boharipar', 'Madai', 'Khawasa', 'Hebbalu', 'Chalageri', 'Bankapur', 'Usaka', 'Balibhasa',
+            'Galia', 'Patgaon', 'Dahalapara', 'Madapam', 'Nathavalasa', 'Dukkavanipalem', 'Marripalem',
+            'Veeravalli', 'Gadanki', 'Mahasamudram', 'Chhapar', 'Bahadrabad', 'Faridpur', 'Maigalganj',
+            'Tarapongi', 'Bhojpuree', 'Mudhipar'
+        ];
+
+        // Random dummy counts (no fixed pattern across plazas/findings)
+        function dummyValue() {
+            // ~18% empty cells, rest are small random counts
+            if (Math.random() < 0.18) return 0;
+            return Math.floor(Math.random() * 45) + 1;
+        }
+
+        function buildData() {
+            return PLAZAS.map((plaza) => ({
+                plaza,
+                values: FINDINGS.map(() => dummyValue())
+            }));
+        }
+
+        const rows = buildData();
+
+        function renderSummary() {
+            const grid = document.getElementById('summary-grid');
+            grid.innerHTML = FINDINGS.map(f => `
+                <div class="summary-card">
+                    <div class="code">${f.code}</div>
+                    <div class="label">${f.full}</div>
+                </div>
+            `).join('');
+        }
+
+        function columnTotals(visibleRows) {
+            return FINDINGS.map((_, fi) =>
+                visibleRows.reduce((sum, row) => sum + row.values[fi], 0)
+            );
+        }
+
+        function getVisibleRows() {
+            const q = document.getElementById('plaza-search').value.trim().toLowerCase();
+            if (!q) return rows;
+            return rows.filter(row => row.plaza.toLowerCase().includes(q));
+        }
+
+        function renderTotals() {
+            const visible = getVisibleRows();
+            const colTotals = columnTotals(visible);
+            const grandTotal = colTotals.reduce((a, b) => a + b, 0);
+
+            document.getElementById('table-foot').innerHTML = `
+                <td class="plaza-col">Total</td>
+                ${colTotals.map(v => `<td>${v}</td>`).join('')}
+                <td class="total-col">${grandTotal}</td>
+            `;
+        }
+
+        function renderTable() {
+            const head = document.getElementById('table-head');
+            head.innerHTML = `
+                <th class="plaza-col">Plaza</th>
+                ${FINDINGS.map(f => `<th>${f.code}</th>`).join('')}
+                <th class="total-col">Total</th>
+            `;
+
+            const body = document.getElementById('table-body');
+            body.innerHTML = rows.map(row => {
+                const rowTotal = row.values.reduce((a, b) => a + b, 0);
+                return `
+                <tr data-plaza="${row.plaza.toLowerCase()}">
+                    <td class="plaza-col">${row.plaza}</td>
+                    ${row.values.map(v => `
+                        <td class="${v === 0 ? 'zero' : ''}">${v === 0 ? '—' : v}</td>
+                    `).join('')}
+                    <td class="total-col">${rowTotal}</td>
+                </tr>
+            `}).join('');
+
+            renderTotals();
+        }
+
+        function filterPlazas() {
+            const q = document.getElementById('plaza-search').value.trim().toLowerCase();
+            document.querySelectorAll('#table-body tr').forEach(tr => {
+                const name = tr.getAttribute('data-plaza') || '';
+                tr.classList.toggle('hidden', q && !name.includes(q));
+            });
+            renderTotals();
+        }
+
+        renderSummary();
+        renderTable();
+    </script>
+</body>
+</html>

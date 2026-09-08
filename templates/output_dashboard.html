@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Output File Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            width: 100%;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f5f5;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 100%;
+            width: 100%;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            overflow-x: auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .header h1 {
+            color: #007bff;
+            font-size: 28px;
+            flex: 1;
+            min-width: 300px;
+        }
+
+        .date-range {
+            color: #666;
+            font-size: 14px;
+            min-width: 250px;
+        }
+
+        .navigation {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .nav-btn {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+            white-space: nowrap;
+        }
+
+        .nav-btn:hover {
+            background-color: #0056b3;
+        }
+
+        .nav-btn.disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            margin-top: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 800px;
+        }
+
+        thead {
+            background-color: #f8f9fa;
+            border-bottom: 2px solid #dee2e6;
+            position: sticky;
+            top: 0;
+        }
+
+        th {
+            padding: 12px 8px;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            border: 1px solid #dee2e6;
+            font-size: 13px;
+        }
+
+        td {
+            padding: 12px 8px;
+            border: 1px solid #dee2e6;
+            vertical-align: middle;
+            font-size: 13px;
+        }
+
+        tbody tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+
+        tbody tr:hover {
+            background-color: #e8f0ff;
+        }
+
+        .entity-name {
+            font-weight: 600;
+            color: #007bff;
+            text-transform: capitalize;
+            min-width: 120px;
+        }
+
+        .index-cell {
+            font-weight: 600;
+            text-align: center;
+            width: 40px;
+        }
+
+        .status-cell {
+            text-align: center;
+            min-width: 100px;
+            padding: 8px 4px;
+        }
+
+        .status-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .status-icon {
+            font-size: 20px;
+            color: #28a745;
+            font-weight: bold;
+        }
+
+        .status-empty {
+            color: #999;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .datetime-info {
+            font-size: 11px;
+            color: #666;
+            line-height: 1.3;
+        }
+
+        .date-display {
+            color: #0056b3;
+            font-weight: 500;
+        }
+
+        .time-display {
+            color: #666;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+            font-size: 16px;
+        }
+
+        .shift-header {
+            background-color: #e8f0ff;
+            font-weight: 600;
+            color: #007bff;
+            text-align: center;
+            padding: 10px 8px;
+        }
+
+        .subheader {
+            background-color: #f0f0f0;
+            font-size: 11px;
+            font-weight: 600;
+            text-align: center;
+            color: #555;
+            padding: 8px 4px;
+        }
+
+        .legend {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-left: 4px solid #007bff;
+            border-radius: 4px;
+        }
+
+        .legend h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .legend-item {
+            display: inline-block;
+            margin-right: 30px;
+            margin-top: 10px;
+        }
+
+        .legend-icon {
+            font-size: 18px;
+            margin-right: 8px;
+        }
+
+        @media (max-width: 1200px) {
+            .container {
+                padding: 20px;
+            }
+
+            th, td {
+                padding: 10px 6px;
+                font-size: 12px;
+            }
+
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .date-range {
+                margin-top: 10px;
+            }
+
+            .nav-btn {
+                padding: 8px 16px;
+                font-size: 13px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+
+            .container {
+                padding: 15px;
+                border-radius: 4px;
+            }
+
+            .header h1 {
+                font-size: 22px;
+            }
+
+            th, td {
+                padding: 8px 4px;
+                font-size: 11px;
+            }
+
+            .table-wrapper {
+                margin-top: 15px;
+            }
+
+            .nav-btn {
+                padding: 8px 12px;
+                font-size: 12px;
+            }
+
+            .status-cell {
+                min-width: 80px;
+                padding: 6px 2px;
+            }
+
+            .status-icon {
+                font-size: 16px;
+            }
+
+            .datetime-info {
+                font-size: 9px;
+            }
+        }
+
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+
+            .navigation {
+                display: none;
+            }
+
+            .container {
+                box-shadow: none;
+                padding: 20px;
+            }
+
+            table {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div>
+                <h1>📤 Output File Submission Dashboard</h1>
+                <div class="date-range">
+                    Tracking for: {{ dates[2].strftime('%A, %d-%b-%Y') }} to {{ dates[0].strftime('%d-%b-%Y') }}
+                </div>
+            </div>
+        </div>
+
+        <div class="navigation">
+            <button class="nav-btn" onclick="goToPreviousDates()">← Previous 3 Days</button>
+            <button class="nav-btn" onclick="goToNextDates()">Next 3 Days →</button>
+            <button class="nav-btn" onclick="goToToday()" style="background-color: #28a745;">Today</button>
+        </div>
+
+        {% if has_data %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 40px;">No.</th>
+                        <th style="width: 150px;">Plaza Name</th>
+                        {% for date in dates %}
+                        <th colspan="{{ shifts|length }}" class="shift-header">
+                            {{ date.strftime('%A, %d-%b-%Y') }}
+                        </th>
+                        {% endfor %}
+                    </tr>
+                    <tr>
+                        <th colspan="2"></th>
+                        {% for date in dates %}
+                            {% for shift in shifts %}
+                            <th class="subheader">
+                                {{ shift.display }}
+                            </th>
+                            {% endfor %}
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entity in entities %}
+                    <tr>
+                        <td class="index-cell">{{ loop.index }}</td>
+                        <td class="entity-name">{{ entity }}</td>
+                        
+                        {% for date in dates %}
+                            {% for shift in shifts %}
+                            <td class="status-cell">
+                                {% set file_data = submission_dict.get((entity, date, shift.code)) %}
+                                {% if file_data and file_data.has_link %}
+                                    <div class="status-container">
+                                        <div class="status-icon">✓</div>
+                                        <div class="datetime-info">
+                                            <div class="date-display">{{ file_data.extracted_date }}</div>
+                                            <div class="time-display">{{ file_data.extracted_time }}</div>
+                                        </div>
+                                    </div>
+                                {% else %}
+                                    <div class="status-empty">-</div>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="legend">
+            <h3>Legend</h3>
+            <div class="legend-item">
+                <span class="legend-icon">✓</span>
+                <span>File Submitted (with date & time of processing)</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-icon">-</span>
+                <span>No File Submitted</span>
+            </div>
+        </div>
+
+        {% else %}
+        <div class="no-data">
+            <h2>No submissions found</h2>
+            <p>No output files have been submitted for the dates {{ dates[2].strftime('%d-%b-%Y') }} to {{ dates[0].strftime('%d-%b-%Y') }}</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        function goToPreviousDates() {
+            const offset = {{ offset }};
+            const newOffset = offset + 3;
+            window.location.href = `?offset=${newOffset}`;
+        }
+
+        function goToNextDates() {
+            const offset = {{ offset }};
+            const newOffset = Math.max(0, offset - 3);
+            window.location.href = `?offset=${newOffset}`;
+        }
+
+        function goToToday() {
+            window.location.href = '?offset=0';
+        }
+    </script>
+</body>
+</html>

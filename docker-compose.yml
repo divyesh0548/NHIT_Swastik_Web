@@ -1,0 +1,10 @@
+services:
+  web:
+    build: .
+    image: sharpandtannan/swastik:4
+    container_name: swastik_4
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    restart: unless-stopped

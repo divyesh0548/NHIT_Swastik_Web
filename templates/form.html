@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ entity_name }} - Submission Form</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f5f7fa;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 50px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            background: #2563eb;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 32px;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header .subtitle {
+            color: #666;
+            font-size: 16px;
+            margin-bottom: 20px;
+        }
+
+        .nav-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #2563eb;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+            margin-bottom: 20px;
+        }
+
+        .nav-link:hover {
+            color: #1d4ed8;
+            transform: translateX(-3px);
+        }
+
+        .form-group {
+            margin-bottom: 24px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .required {
+            color: #e74c3c;
+            margin-left: 3px;
+        }
+
+        input[type="text"],
+        input[type="email"],
+        input[type="date"] {
+            width: 100%;
+            padding: 14px 18px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 15px;
+            transition: all 0.3s;
+            background: #fafafa;
+        }
+
+        input[type="text"]:focus,
+        input[type="email"]:focus,
+        input[type="date"]:focus {
+            outline: none;
+            border-color: #2563eb;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 14px;
+            border: 2px dashed #e0e0e0;
+            border-radius: 12px;
+            font-size: 14px;
+            cursor: pointer;
+            background: #fafafa;
+            transition: all 0.3s;
+        }
+
+        input[type="file"]:hover {
+            border-color: #2563eb;
+            background: #eff6ff;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 16px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.2);
+            transition: left 0.3s;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn:hover {
+            background: #1d4ed8;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(37, 99, 235, 0.3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .flash {
+            padding: 16px 20px;
+            margin-bottom: 24px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+            border-left: 4px solid #28a745;
+            color: #155724;
+            font-weight: 500;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .flash.error {
+            background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
+            border-left-color: #dc3545;
+            color: #721c24;
+        }
+
+        .optional {
+            color: #999;
+            font-size: 12px;
+            font-weight: normal;
+            margin-left: 5px;
+        }
+
+        .radio-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .radio-label {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 18px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: normal;
+            background: #fafafa;
+        }
+
+        .radio-label:hover {
+            border-color: #2563eb;
+            background-color: #eff6ff;
+            transform: translateX(4px);
+        }
+
+        .radio-label input[type="radio"] {
+            margin: 0;
+            cursor: pointer;
+            width: 20px;
+            height: 20px;
+            accent-color: #2563eb;
+        }
+
+        .radio-label input[type="radio"]:checked + span {
+            font-weight: 600;
+            color: #2563eb;
+        }
+
+        .radio-label:has(input[type="radio"]:checked) {
+            border-color: #2563eb;
+            background: #eff6ff;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.15);
+        }
+
+        .error-message {
+            color: #e74c3c;
+            font-size: 12px;
+            margin-top: 6px;
+            display: block;
+            font-weight: 500;
+        }
+
+        .form-section {
+            margin-bottom: 30px;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 30px 20px;
+            }
+
+            .header h1 {
+                font-size: 26px;
+            }
+
+            input[type="text"],
+            input[type="email"],
+            input[type="date"],
+            input[type="file"] {
+                padding: 12px 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <a href="{{ url_for('index') }}" class="nav-link">
+                ← Back to Entities
+            </a>
+            <h1>📝 Submission Form</h1>
+            <p class="subtitle">{{ entity_name }}</p>
+        </div>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="flash {% if 'error' in message.lower() or 'Error' in message %}error{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" enctype="multipart/form-data">
+            {{ form.hidden_tag() }}
+            <input type="hidden" name="entity_name" id="entity_name" value="{{ entity_slug }}">
+            
+            <div class="form-section">
+                <div class="section-title">Personal Information</div>
+                
+                <div class="form-group">
+                    <label>
+                        {{ form.name.label.text }}
+                        <span class="required">*</span>
+                    </label>
+                    {{ form.name(class="form-control", placeholder="Enter your full name") }}
+                    {% if form.name.errors %}
+                        <span class="error-message">{{ form.name.errors[0] }}</span>
+                    {% endif %}
+                </div>
+
+                <div class="form-group">
+                    <label>
+                        {{ form.email.label.text }}
+                        <span class="required">*</span>
+                    </label>
+                    {{ form.email(class="form-control", placeholder="your.email@example.com") }}
+                    {% if form.email.errors %}
+                        <span class="error-message">{{ form.email.errors[0] }}</span>
+                    {% endif %}
+                </div>
+
+                <div class="form-group">
+                    <label>
+                        {{ form.date.label.text }}
+                        <span class="required">*</span>
+                    </label>
+                    {{ form.date(class="form-control") }}
+                    {% if form.date.errors %}
+                        <span class="error-message">{{ form.date.errors[0] }}</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="section-title">Shift Selection</div>
+                
+                <div class="form-group">
+                    <label>
+                        {{ form.shift.label.text }}
+                        <span class="required">*</span>
+                    </label>
+                    <div class="radio-group">
+                        {% for subfield in form.shift %}
+                            <label class="radio-label">
+                                {{ subfield }}
+                                <span>{{ subfield.label.text }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                    {% if form.shift.errors %}
+                        <span class="error-message">{{ form.shift.errors[0] }}</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="section-title">File Uploads</div>
+                
+                <div class="form-group">
+                    <label>
+                        {{ form.vrn_file.label.text }}
+                        <span class="optional">(optional)</span>
+                    </label>
+                    {{ form.vrn_file(class="form-control") }}
+                    {% if form.vrn_file.errors %}
+                        <span class="error-message">{{ form.vrn_file.errors[0] }}</span>
+                    {% endif %}
+                </div>
+
+                <div class="form-group">
+                    <label>
+                        {{ form.etc_file.label.text }}
+                        <span class="optional">(optional)</span>
+                    </label>
+                    {{ form.etc_file(class="form-control") }}
+                    {% if form.etc_file.errors %}
+                        <span class="error-message">{{ form.etc_file.errors[0] }}</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <button type="submit" class="btn">
+                Submit Form →
+            </button>
+        </form>
+    </div>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Date</th>
+            <th>Shift</th>
+            <th>VRN File</th>
+            <th>ETC File</th>
+            <th>Submitted At</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for submission in submissions %}
+        <tr>
+            <td>{{ submission.name }}</td>
+            <td>{{ submission.email }}</td>
+            <td>{{ submission.date }}</td>
+            <td>{{ submission.shift }}</td>
+            <td>
+                {% if submission.vrn_file_url %}
+                    <a href="{{ submission.vrn_file_url }}" target="_blank">View VRN</a>
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+            <td>
+                {% if submission.etc_file_url %}
+                    <a href="{{ submission.etc_file_url }}" target="_blank">View ETC</a>
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+            <td>{{ submission.created_at }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
