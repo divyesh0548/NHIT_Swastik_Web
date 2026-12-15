@@ -34,8 +34,5 @@ EXPOSE 5000
 CMD ["python", "app.py"]
 
 
-# docker build -t sharpandtannan/swastik:4 .
-# docker push sharpandtannan/swastik:4
-# .env is excluded from the image (.dockerignore) — pass it at runtime:
-# docker run --name swastik_4 -d -p 5000:5000 --env-file .env sharpandtannan/swastik:4
+
 

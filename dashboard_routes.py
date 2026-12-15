@@ -16,6 +16,44 @@ from plaza_rates import get_plaza_rate, should_process_entity, get_plaza_round
 
 load_dotenv()
 
+BACKGROUND_JOB_LOGS = os.getenv("BACKGROUND_JOB_LOGS", "true").strip().lower() not in {
+    "0", "false", "no", "off"
+}
+_background_job_context = threading.local()
+
+
+def background_log(*args, **kwargs):
+    """Print a background-job message unless background logging is disabled."""
+    if BACKGROUND_JOB_LOGS:
+        print(*args, **kwargs)
+
+
+def _log_for_current_thread(message):
+    """Keep shared database errors visible to web requests and configurable in jobs."""
+    if getattr(_background_job_context, "active", False):
+        background_log(message)
+    else:
+        print(message)
+
+
+def _run_background_job(target):
+    _background_job_context.active = True
+    try:
+        target()
+    finally:
+        _background_job_context.active = False
+
+
+def cleanup_temp_files(*paths):
+    """Remove temporary files, ignoring files that have already been removed."""
+    for path in dict.fromkeys(path for path in paths if path):
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        except OSError as cleanup_error:
+            background_log(f"Failed to delete temporary file {path}: {cleanup_error}")
+
 DB_HOST = os.getenv("DB_HOST")
 DB_PORT = int(os.getenv("DB_PORT", 5432))
 DB_NAME = os.getenv("DB_NAME")
@@ -36,7 +74,7 @@ def get_db_connection():
         )
         return conn
     except psycopg2.Error as e:
-        print(f"Error connecting to database: {e}")
+        _log_for_current_thread(f"Error connecting to database: {e}")
         return None
 
 
@@ -81,28 +119,27 @@ def read_csv_with_header_detection(path):
     if detected_header_index is None:
         raise Exception("Header could not be detected")
 
-    print(f"  [INFO] Header detected at line: {detected_header_index+1}")
+    background_log(f"  [INFO] Header detected at line: {detected_header_index+1}")
 
     # ---- Step 2: Trim everything ABOVE header
     trimmed = lines[detected_header_index:]
 
     # ---- Step 3: Save temporarily and read again
     temp_clean = path + "_clean.csv"
-    with open(temp_clean, "w", encoding="utf-8") as f:
-        f.writelines(trimmed)
-
-    print("  [INFO] Re-reading trimmed CSV...")
-
-    # ---- Step 4: Try flexible read
     try:
-        df = pd.read_csv(temp_clean, engine="python", sep=None)
-    except:
-        df = pd.read_csv(temp_clean, engine="python", on_bad_lines="skip")
+        with open(temp_clean, "w", encoding="utf-8") as f:
+            f.writelines(trimmed)
 
-    # Clean temp file
-    os.remove(temp_clean)
+        background_log("  [INFO] Re-reading trimmed CSV...")
 
-    return df
+        # ---- Step 4: Try flexible read
+        try:
+            return pd.read_csv(temp_clean, engine="python", sep=None)
+        except Exception:
+            return pd.read_csv(temp_clean, engine="python", on_bad_lines="skip")
+    finally:
+        cleanup_temp_files(temp_clean)
+
 
 
 def calculate_revenue_from_column(df, column_idx, keywords_to_skip=None):
@@ -186,7 +223,7 @@ def read_csv_with_revenue_header_detection(path, settlement_keywords, output_exc
                                 settlement_amount_col = col_idx
                                 found_keyword = keyword
                                 header_row = row_idx
-                                print(f"  [INFO] Found primary keyword '{keyword}' column at index {col_idx} in row {row_idx+1}")
+                                background_log(f"  [INFO] Found primary keyword '{keyword}' column at index {col_idx} in row {row_idx+1}")
                                 break
                         if settlement_amount_col is not None:
                             break
@@ -196,7 +233,7 @@ def read_csv_with_revenue_header_detection(path, settlement_keywords, output_exc
         
         # If primary keywords not found, try secondary keywords
         if settlement_amount_col is None and secondary_keywords:
-            print(f"  [INFO] Primary keywords not found, trying secondary keywords: {secondary_keywords}")
+            background_log(f"  [INFO] Primary keywords not found, trying secondary keywords: {secondary_keywords}")
             with open(path, 'r', encoding='utf-8', errors='ignore') as f:
                 reader = csv.reader(f)
                 
@@ -214,7 +251,7 @@ def read_csv_with_revenue_header_detection(path, settlement_keywords, output_exc
                                     settlement_amount_col = col_idx
                                     found_keyword = keyword
                                     header_row = row_idx
-                                    print(f"  [INFO] Found secondary keyword '{keyword}' column at index {col_idx} in row {row_idx+1}")
+                                    background_log(f"  [INFO] Found secondary keyword '{keyword}' column at index {col_idx} in row {row_idx+1}")
                                     break
                             if settlement_amount_col is not None:
                                 break
@@ -224,7 +261,7 @@ def read_csv_with_revenue_header_detection(path, settlement_keywords, output_exc
         
         # If secondary keywords not found, try tertiary keywords
         if settlement_amount_col is None and tertiary_keywords:
-            print(f"  [INFO] Secondary keywords not found, trying tertiary keywords: {tertiary_keywords}")
+            background_log(f"  [INFO] Secondary keywords not found, trying tertiary keywords: {tertiary_keywords}")
             with open(path, 'r', encoding='utf-8', errors='ignore') as f:
                 reader = csv.reader(f)
                 
@@ -242,7 +279,7 @@ def read_csv_with_revenue_header_detection(path, settlement_keywords, output_exc
                                     settlement_amount_col = col_idx
                                     found_keyword = keyword
                                     header_row = row_idx
-                                    print(f"  [INFO] Found tertiary keyword '{keyword}' column at index {col_idx} in row {row_idx+1}")
+                                    background_log(f"  [INFO] Found tertiary keyword '{keyword}' column at index {col_idx} in row {row_idx+1}")
                                     break
                             if settlement_amount_col is not None:
                                 break
@@ -252,7 +289,7 @@ def read_csv_with_revenue_header_detection(path, settlement_keywords, output_exc
         
         if settlement_amount_col is None:
             all_keywords = settlement_keywords + (secondary_keywords if secondary_keywords else []) + (tertiary_keywords if tertiary_keywords else [])
-            print(f"  [WARN] Could not find any settlement column with keywords: {all_keywords}")
+            background_log(f"  [WARN] Could not find any settlement column with keywords: {all_keywords}")
             return None, 0
         
         # Now read the CSV again and extract only the settlement column
@@ -274,12 +311,12 @@ def read_csv_with_revenue_header_detection(path, settlement_keywords, output_exc
                     # Row doesn't have enough columns, skip
                     continue
         
-        print(f"  [INFO] Extracted {len(revenue_values)} values from revenue column")
+        background_log(f"  [INFO] Extracted {len(revenue_values)} values from revenue column")
         
         # Debug: Print first few values
-        print(f"  [DEBUG] First 5 values in revenue column:")
+        background_log(f"  [DEBUG] First 5 values in revenue column:")
         for i in range(min(5, len(revenue_values))):
-            print(f"    Row {i}: value='{revenue_values[i]}'")
+            background_log(f"    Row {i}: value='{revenue_values[i]}'")
         
         # Create DataFrame with just the revenue column
         revenue_df = pd.DataFrame({'Revenue': revenue_values})
@@ -289,7 +326,7 @@ def read_csv_with_revenue_header_detection(path, settlement_keywords, output_exc
         
         # Save as Excel file with just the revenue column
         revenue_df.to_excel(output_excel_path, index=False)
-        print(f"  [INFO] Created Excel file with revenue column: {output_excel_path}")
+        background_log(f"  [INFO] Created Excel file with revenue column: {output_excel_path}")
         
         # Now calculate total from the extracted values
         total_revenue = 0.0
@@ -339,19 +376,19 @@ def read_csv_with_revenue_header_detection(path, settlement_keywords, output_exc
                     error_count += 1
                     # Debug: Print first few errors
                     if error_count <= 3:
-                        print(f"  [DEBUG] Row {idx+1}: Could not convert '{value_str}' to number: {e}")
+                        background_log(f"  [DEBUG] Row {idx+1}: Could not convert '{value_str}' to number: {e}")
                     continue
                     
             except Exception as e:
                 error_count += 1
                 continue
         
-        print(f"  [INFO] Revenue calculation details: processed={rows_processed}, skipped={skipped_count}, errors={error_count}, total_revenue={total_revenue}")
+        background_log(f"  [INFO] Revenue calculation details: processed={rows_processed}, skipped={skipped_count}, errors={error_count}, total_revenue={total_revenue}")
         return int(total_revenue), rows_processed
         
     except Exception as e:
-        print(f"  [ERROR] Error reading CSV: {e}")
-        print(f"Traceback: {traceback.format_exc()}")
+        background_log(f"  [ERROR] Error reading CSV: {e}")
+        background_log(f"Traceback: {traceback.format_exc()}")
         return None, 0
 
 
@@ -399,7 +436,7 @@ def process_exceptions():
         try:
             conn = get_db_connection()
             if not conn:
-                print(f"[{datetime.now()}] Database connection failed")
+                background_log(f"[{datetime.now()}] Database connection failed")
                 time.sleep(60)
                 continue
             
@@ -422,10 +459,9 @@ def process_exceptions():
                 entity_name = row[2]
                 date = row[3]
                 shift = row[4]
-                
                 try:
                     # Download the file
-                    print(f"[{datetime.now()}] Downloading file for ID {submission_id}: {entity_name}")
+                    background_log(f"[{datetime.now()}] Downloading file for ID {submission_id}: {entity_name}")
                     response = requests.get(file_link, timeout=30)
                     response.raise_for_status()
                     
@@ -460,21 +496,21 @@ def process_exceptions():
                         """, (exceptions_count, submission_id))
                         
                         conn.commit()
-                        print(f"[{datetime.now()}] Updated ID {submission_id}: exceptions = {exceptions_count}")
+                        background_log(f"[{datetime.now()}] Updated ID {submission_id}: exceptions = {exceptions_count}")
                         
                     except Exception as e:
-                        print(f"[{datetime.now()}] Error processing Excel file for ID {submission_id}: {e}")
+                        background_log(f"[{datetime.now()}] Error processing Excel file for ID {submission_id}: {e}")
                     
                     # Delete temporary file
                     if os.path.exists(temp_file_path):
                         try:
                             os.remove(temp_file_path)
-                            print(f"[{datetime.now()}] Deleted temp file: {temp_file_path}")
+                            background_log(f"[{datetime.now()}] Deleted temp file: {temp_file_path}")
                         except Exception as cleanup_error:
-                            print(f"[{datetime.now()}] Failed to delete temp file {temp_file_path}: {cleanup_error}")
+                            background_log(f"[{datetime.now()}] Failed to delete temp file {temp_file_path}: {cleanup_error}")
                 
                 except requests.exceptions.RequestException as e:
-                    print(f"[{datetime.now()}] Error downloading file for ID {submission_id}: {e}")
+                    background_log(f"[{datetime.now()}] Error downloading file for ID {submission_id}: {e}")
                     # Clean up temp file if it exists
                     if 'temp_file_path' in locals() and os.path.exists(temp_file_path):
                         try:
@@ -482,7 +518,7 @@ def process_exceptions():
                         except Exception:
                             pass
                 except Exception as e:
-                    print(f"[{datetime.now()}] Unexpected error processing ID {submission_id}: {e}")
+                    background_log(f"[{datetime.now()}] Unexpected error processing ID {submission_id}: {e}")
                     # Clean up temp file if it exists
                     if 'temp_file_path' in locals() and os.path.exists(temp_file_path):
                         try:
@@ -494,7 +530,7 @@ def process_exceptions():
             conn.close()
             
         except Exception as e:
-            print(f"[{datetime.now()}] Error in process_exceptions: {e}")
+            background_log(f"[{datetime.now()}] Error in process_exceptions: {e}")
         
         # Wait 1 minute before next check
         time.sleep(60)
@@ -510,7 +546,7 @@ def process_exception_values():
         try:
             conn = get_db_connection()
             if not conn:
-                print(f"[{datetime.now()}] Database connection failed (exception_values)")
+                background_log(f"[{datetime.now()}] Database connection failed (exception_values)")
                 time.sleep(60)
                 continue
             
@@ -536,12 +572,12 @@ def process_exception_values():
                 
                 # Check if this entity should be processed
                 if not should_process_entity(entity_name):
-                    # print(f"[{datetime.now()}] Skipping ID {submission_id} - entity '{entity_name}' not in allowed list")
+                    # background_log(f"[{datetime.now()}] Skipping ID {submission_id} - entity '{entity_name}' not in allowed list")
                     continue
                 
                 try:
                     # Download the file
-                    print(f"[{datetime.now()}] Downloading file for exception_value calculation - ID {submission_id}: {entity_name}")
+                    background_log(f"[{datetime.now()}] Downloading file for exception_value calculation - ID {submission_id}: {entity_name}")
                     response = requests.get(file_link, timeout=30)
                     response.raise_for_status()
                     
@@ -578,7 +614,7 @@ def process_exception_values():
                                 break
                         
                         if not header_row or not tc_class_index_col or not correct_index_col:
-                            print(f"[{datetime.now()}] Warning: Could not find TC_class_index or Correct_index columns for ID {submission_id}")
+                            background_log(f"[{datetime.now()}] Warning: Could not find TC_class_index or Correct_index columns for ID {submission_id}")
                             # Mark as processed with NULL to prevent infinite retry
                             cursor.execute("""
                                 UPDATE public.submissions
@@ -616,7 +652,7 @@ def process_exception_values():
                                         correct_rate = get_plaza_rate(entity_name, correct_index)
                                         
                                         if tc_rate is None or correct_rate is None:
-                                            print(f"[{datetime.now()}] Warning: No rate found for plaza '{entity_name}' with indices {tc_index}/{correct_index} for ID {submission_id}")
+                                            background_log(f"[{datetime.now()}] Warning: No rate found for plaza '{entity_name}' with indices {tc_index}/{correct_index} for ID {submission_id}")
                                             continue
                                         
                                         # Calculate difference: Correct_index_rate - TC_class_index_rate
@@ -638,12 +674,12 @@ def process_exception_values():
                             """, (total_exception_value, submission_id))
                             
                             conn.commit()
-                            print(f"[{datetime.now()}] Updated ID {submission_id}: exception_value = {total_exception_value} (processed {rows_processed} rows)")
+                            background_log(f"[{datetime.now()}] Updated ID {submission_id}: exception_value = {total_exception_value} (processed {rows_processed} rows)")
                     
                     except Exception as e:
                         error_msg = f"[{datetime.now()}] Error processing Excel file for exception_value - ID {submission_id}: {e}"
-                        print(error_msg)
-                        print(f"Traceback: {traceback.format_exc()}")
+                        background_log(error_msg)
+                        background_log(f"Traceback: {traceback.format_exc()}")
                         # Mark as processed with NULL to prevent infinite retry
                         try:
                             cursor.execute("""
@@ -652,20 +688,20 @@ def process_exception_values():
                                 WHERE id = %s
                             """, (submission_id,))
                             conn.commit()
-                            print(f"[{datetime.now()}] Marked ID {submission_id} as processed (exception_value = NULL)")
+                            background_log(f"[{datetime.now()}] Marked ID {submission_id} as processed (exception_value = NULL)")
                         except Exception as db_error:
-                            print(f"[{datetime.now()}] Failed to update database for error case: {db_error}")
+                            background_log(f"[{datetime.now()}] Failed to update database for error case: {db_error}")
                     
                     # Delete temporary file
                     if os.path.exists(temp_file_path):
                         try:
                             os.remove(temp_file_path)
-                            print(f"[{datetime.now()}] Deleted temp file: {temp_file_path}")
+                            background_log(f"[{datetime.now()}] Deleted temp file: {temp_file_path}")
                         except Exception as cleanup_error:
-                            print(f"[{datetime.now()}] Failed to delete temp file {temp_file_path}: {cleanup_error}")
+                            background_log(f"[{datetime.now()}] Failed to delete temp file {temp_file_path}: {cleanup_error}")
                 
                 except requests.exceptions.RequestException as e:
-                    print(f"[{datetime.now()}] Error downloading file for exception_value - ID {submission_id}: {e}")
+                    background_log(f"[{datetime.now()}] Error downloading file for exception_value - ID {submission_id}: {e}")
                     # Clean up temp file if it exists
                     if 'temp_file_path' in locals() and os.path.exists(temp_file_path):
                         try:
@@ -673,7 +709,7 @@ def process_exception_values():
                         except Exception:
                             pass
                 except Exception as e:
-                    print(f"[{datetime.now()}] Unexpected error processing exception_value for ID {submission_id}: {e}")
+                    background_log(f"[{datetime.now()}] Unexpected error processing exception_value for ID {submission_id}: {e}")
                     # Clean up temp file if it exists
                     if 'temp_file_path' in locals() and os.path.exists(temp_file_path):
                         try:
@@ -685,8 +721,8 @@ def process_exception_values():
             conn.close()
             
         except Exception as e:
-            print(f"[{datetime.now()}] Error in process_exception_values: {e}")
-            print(f"Traceback: {traceback.format_exc()}")
+            background_log(f"[{datetime.now()}] Error in process_exception_values: {e}")
+            background_log(f"Traceback: {traceback.format_exc()}")
         
         # Wait 1 minute before next check
         time.sleep(60)
@@ -702,7 +738,7 @@ def cleanup_duplicate_total_transactions():
         try:
             conn = get_db_connection()
             if not conn:
-                print(f"[{datetime.now()}] Database connection failed (cleanup_duplicate_total_transactions)")
+                background_log(f"[{datetime.now()}] Database connection failed (cleanup_duplicate_total_transactions)")
                 time.sleep(300)  # Wait 5 minutes
                 continue
             
@@ -717,7 +753,7 @@ def cleanup_duplicate_total_transactions():
                     cursor.fetchone()
                 except (psycopg2.InterfaceError, psycopg2.OperationalError, AttributeError, Exception):
                     # Connection is dead, recreate it
-                    print(f"[{datetime.now()}] Database connection lost, recreating...")
+                    background_log(f"[{datetime.now()}] Database connection lost, recreating...")
                     try:
                         if cursor:
                             cursor.close()
@@ -751,9 +787,9 @@ def cleanup_duplicate_total_transactions():
             duplicate_combinations = cursor.fetchall()
             
             if not duplicate_combinations:
-                print(f"[{datetime.now()}] No duplicate total_transactions found. Cleanup complete.")
+                background_log(f"[{datetime.now()}] No duplicate total_transactions found. Cleanup complete.")
             else:
-                print(f"[{datetime.now()}] Found {len(duplicate_combinations)} combinations with duplicate total_transactions")
+                background_log(f"[{datetime.now()}] Found {len(duplicate_combinations)} combinations with duplicate total_transactions")
                 
                 total_cleared = 0
                 for combo in duplicate_combinations:
@@ -800,23 +836,23 @@ def cleanup_duplicate_total_transactions():
                         
                         if cleared_count > 0:
                             total_cleared += cleared_count
-                            print(f"[{datetime.now()}] Cleaned up {cleared_count} duplicate(s) for "
+                            background_log(f"[{datetime.now()}] Cleaned up {cleared_count} duplicate(s) for "
                                   f"entity_name='{entity_name}', date='{date}', shift='{shift}'. "
                                   f"Kept value {keep_value} in row id={keep_id}")
                     
                     except Exception as e:
                         conn.rollback()
-                        print(f"[{datetime.now()}] Error cleaning up duplicates for "
+                        background_log(f"[{datetime.now()}] Error cleaning up duplicates for "
                               f"entity_name='{entity_name}', date='{date}', shift='{shift}': {e}")
                 
-                print(f"[{datetime.now()}] Cleanup complete. Total rows cleared: {total_cleared}")
+                background_log(f"[{datetime.now()}] Cleanup complete. Total rows cleared: {total_cleared}")
             
             cursor.close()
             conn.close()
             
         except Exception as e:
-            print(f"[{datetime.now()}] Error in cleanup_duplicate_total_transactions: {e}")
-            print(f"Traceback: {traceback.format_exc()}")
+            background_log(f"[{datetime.now()}] Error in cleanup_duplicate_total_transactions: {e}")
+            background_log(f"Traceback: {traceback.format_exc()}")
         
         # Wait 5 minutes before next check
         time.sleep(300)
@@ -832,7 +868,7 @@ def cleanup_duplicate_revenue():
         try:
             conn = get_db_connection()
             if not conn:
-                print(f"[{datetime.now()}] Database connection failed (cleanup_duplicate_revenue)")
+                background_log(f"[{datetime.now()}] Database connection failed (cleanup_duplicate_revenue)")
                 time.sleep(300)  # Wait 5 minutes
                 continue
             
@@ -847,7 +883,7 @@ def cleanup_duplicate_revenue():
                     cursor.fetchone()
                 except (psycopg2.InterfaceError, psycopg2.OperationalError, AttributeError, Exception):
                     # Connection is dead, recreate it
-                    print(f"[{datetime.now()}] Database connection lost, recreating...")
+                    background_log(f"[{datetime.now()}] Database connection lost, recreating...")
                     try:
                         if cursor:
                             cursor.close()
@@ -881,9 +917,9 @@ def cleanup_duplicate_revenue():
             duplicate_combinations = cursor.fetchall()
             
             if not duplicate_combinations:
-                print(f"[{datetime.now()}] No duplicate revenue found. Cleanup complete.")
+                background_log(f"[{datetime.now()}] No duplicate revenue found. Cleanup complete.")
             else:
-                print(f"[{datetime.now()}] Found {len(duplicate_combinations)} combinations with duplicate revenue")
+                background_log(f"[{datetime.now()}] Found {len(duplicate_combinations)} combinations with duplicate revenue")
                 
                 total_cleared = 0
                 for combo in duplicate_combinations:
@@ -930,23 +966,23 @@ def cleanup_duplicate_revenue():
                         
                         if cleared_count > 0:
                             total_cleared += cleared_count
-                            print(f"[{datetime.now()}] Cleaned up {cleared_count} duplicate(s) for "
+                            background_log(f"[{datetime.now()}] Cleaned up {cleared_count} duplicate(s) for "
                                   f"entity_name='{entity_name}', date='{date}', shift='{shift}'. "
                                   f"Kept value {keep_value} in row id={keep_id}")
                     
                     except Exception as e:
                         conn.rollback()
-                        print(f"[{datetime.now()}] Error cleaning up duplicates for "
+                        background_log(f"[{datetime.now()}] Error cleaning up duplicates for "
                               f"entity_name='{entity_name}', date='{date}', shift='{shift}': {e}")
                 
-                print(f"[{datetime.now()}] Cleanup complete. Total rows cleared: {total_cleared}")
+                background_log(f"[{datetime.now()}] Cleanup complete. Total rows cleared: {total_cleared}")
             
             cursor.close()
             conn.close()
             
         except Exception as e:
-            print(f"[{datetime.now()}] Error in cleanup_duplicate_revenue: {e}")
-            print(f"Traceback: {traceback.format_exc()}")
+            background_log(f"[{datetime.now()}] Error in cleanup_duplicate_revenue: {e}")
+            background_log(f"Traceback: {traceback.format_exc()}")
         
         # Wait 5 minutes before next check
         time.sleep(300)
@@ -962,7 +998,7 @@ def process_total_transactions():
         try:
             conn = get_db_connection()
             if not conn:
-                print(f"[{datetime.now()}] Database connection failed (total_transactions)")
+                background_log(f"[{datetime.now()}] Database connection failed (total_transactions)")
                 time.sleep(60)
                 continue
             
@@ -977,7 +1013,7 @@ def process_total_transactions():
                     cursor.fetchone()
                 except (psycopg2.InterfaceError, psycopg2.OperationalError, AttributeError, Exception):
                     # Connection is dead, recreate it
-                    print(f"[{datetime.now()}] Database connection lost, recreating...")
+                    background_log(f"[{datetime.now()}] Database connection lost, recreating...")
                     try:
                         if cursor:
                             cursor.close()
@@ -1016,7 +1052,9 @@ def process_total_transactions():
                 entity_name = row[2]
                 date = row[3]
                 shift = row[4]
-                
+
+                local_path = None
+                vrn_file_path = None
                 try:
                     # Check if total_transactions already has a value in any row for this combination
                     ensure_db_connection()
@@ -1034,7 +1072,7 @@ def process_total_transactions():
                     
                     existing_row = cursor.fetchone()
                     if existing_row:
-                        print(f"[{datetime.now()}] SKIPPED: total_transactions already has value '{existing_row[1]}' "
+                        background_log(f"[{datetime.now()}] SKIPPED: total_transactions already has value '{existing_row[1]}' "
                               f"for entity_name='{entity_name}', date='{date}', shift='{shift}' "
                               f"(row id={existing_row[0]})")
                         # Mark current row as processed to prevent infinite retry
@@ -1047,7 +1085,7 @@ def process_total_transactions():
                         continue
                     
                     # Download the file
-                    print(f"[{datetime.now()}] Downloading VRN file for total_transactions - ID {submission_id}: {entity_name}")
+                    background_log(f"[{datetime.now()}] Downloading VRN file for total_transactions - ID {submission_id}: {entity_name}")
                     response = requests.get(vrn_file_url, timeout=30)
                     response.raise_for_status()
                     
@@ -1066,17 +1104,17 @@ def process_total_transactions():
                     
                     # Convert CSV to Excel if needed
                     if file_ext == ".csv":
-                        print(f"  [INFO] CSV detected - converting to XLSX...")
+                        background_log(f"  [INFO] CSV detected - converting to XLSX...")
                         try: 
                             try: 
                                 df = pd.read_csv(local_path)
                             except Exception as e:
-                                print(f"  [WARN] Direct read failed: {e}")
-                                print("  [INFO] Trying header-detection fallback...")
+                                background_log(f"  [WARN] Direct read failed: {e}")
+                                background_log("  [INFO] Trying header-detection fallback...")
                                 df = read_csv_with_header_detection(local_path)
                             
                             # Sanitize data to remove invalid Excel characters
-                            print("  [INFO] Sanitizing data for Excel compatibility...")
+                            background_log("  [INFO] Sanitizing data for Excel compatibility...")
                             df = sanitize_excel_data(df)
                             
                             # Save as xlsx
@@ -1085,10 +1123,10 @@ def process_total_transactions():
                             # Remove the original .csv
                             os.remove(local_path)
                     
-                            print("  [OK] Conversion complete & saved as vrn_file.xlsx")
+                            background_log("  [OK] Conversion complete & saved as vrn_file.xlsx")
                         except Exception as conv_error:
-                            print(f"  [ERROR] CSV conversion failed: {conv_error}")
-                            print(f"Traceback: {traceback.format_exc()}")
+                            background_log(f"  [ERROR] CSV conversion failed: {conv_error}")
+                            background_log(f"Traceback: {traceback.format_exc()}")
                             # Mark as processed with 0 to prevent infinite retry
                             try:
                                 ensure_db_connection()  # Ensure connection is valid
@@ -1099,7 +1137,7 @@ def process_total_transactions():
                                 """, (submission_id,))
                                 conn.commit()
                             except Exception as db_error:
-                                print(f"[{datetime.now()}] Failed to update database after CSV conversion error: {db_error}")
+                                background_log(f"[{datetime.now()}] Failed to update database after CSV conversion error: {db_error}")
                             # Clean up and continue to next row
                             if os.path.exists(local_path):
                                 try:
@@ -1111,11 +1149,11 @@ def process_total_transactions():
                     # If XLSX - just rename
                     elif file_ext == ".xlsx":
                         shutil.move(local_path, vrn_file_path)
-                        print("  [OK] Renamed to vrn_file.xlsx")
+                        background_log("  [OK] Renamed to vrn_file.xlsx")
                     else:
                         # For other extensions, try to process as Excel
                         vrn_file_path = local_path
-                        print(f"  [WARN] Unknown file extension {file_ext}, attempting to process as Excel")
+                        background_log(f"  [WARN] Unknown file extension {file_ext}, attempting to process as Excel")
                     
                     # Count rows in Excel file using pandas and find_header_row
                     try:
@@ -1126,7 +1164,7 @@ def process_total_transactions():
                         header_row_index = find_header_row(df)
                         
                         if header_row_index is None:
-                            print(f"[{datetime.now()}] Warning: Could not find header row for ID {submission_id}, using first row as header")
+                            background_log(f"[{datetime.now()}] Warning: Could not find header row for ID {submission_id}, using first row as header")
                             header_row_index = 0
                         
                         # Count all rows after header row (header_row_index is 0-based in pandas)
@@ -1157,17 +1195,17 @@ def process_total_transactions():
                             """, (total_transactions_count, target_id))
                             
                             conn.commit()
-                            print(f"[{datetime.now()}] Updated ID {target_id}: total_transactions = {total_transactions_count} "
+                            background_log(f"[{datetime.now()}] Updated ID {target_id}: total_transactions = {total_transactions_count} "
                                   f"(header at row {header_row_index + 1}) for entity_name='{entity_name}', "
                                   f"date='{date}', shift='{shift}'")
                         else:
-                            print(f"[{datetime.now()}] WARNING: No row found to update for entity_name='{entity_name}', "
+                            background_log(f"[{datetime.now()}] WARNING: No row found to update for entity_name='{entity_name}', "
                                   f"date='{date}', shift='{shift}'")
                     
                     except Exception as e:
                         error_msg = f"[{datetime.now()}] Error processing Excel file for total_transactions - ID {submission_id}: {e}"
-                        print(error_msg)
-                        print(f"Traceback: {traceback.format_exc()}")
+                        background_log(error_msg)
+                        background_log(f"Traceback: {traceback.format_exc()}")
                         # Mark as processed with 0 to prevent infinite retry
                         try:
                             ensure_db_connection()  # Ensure connection is valid
@@ -1177,36 +1215,28 @@ def process_total_transactions():
                                 WHERE id = %s
                             """, (submission_id,))
                             conn.commit()
-                            print(f"[{datetime.now()}] Marked ID {submission_id} as processed (total_transactions = 0)")
+                            background_log(f"[{datetime.now()}] Marked ID {submission_id} as processed (total_transactions = 0)")
                         except Exception as db_error:
-                            print(f"[{datetime.now()}] Failed to update database for error case: {db_error}")
-                            print(f"Traceback: {traceback.format_exc()}")
+                            background_log(f"[{datetime.now()}] Failed to update database for error case: {db_error}")
+                            background_log(f"Traceback: {traceback.format_exc()}")
                     
-                    # Delete temporary files
-                    if os.path.exists(vrn_file_path):
-                        try:
-                            os.remove(vrn_file_path)
-                            print(f"[{datetime.now()}] Deleted temp file: {vrn_file_path}")
-                        except Exception as cleanup_error:
-                            print(f"[{datetime.now()}] Failed to delete temp file {vrn_file_path}: {cleanup_error}")
-                    # Also clean up local_path if it still exists (in case of errors during conversion)
-                    if 'local_path' in locals() and os.path.exists(local_path) and local_path != vrn_file_path:
-                        try:
-                            os.remove(local_path)
-                        except Exception:
-                            pass
-                
                 except requests.exceptions.RequestException as e:
-                    print(f"[{datetime.now()}] Error downloading VRN file for total_transactions - ID {submission_id}: {e}")
+                    background_log(f"[{datetime.now()}] Error downloading VRN file for total_transactions - ID {submission_id}: {e}")
                 except Exception as e:
-                    print(f"[{datetime.now()}] Unexpected error processing total_transactions for ID {submission_id}: {e}")
+                    background_log(f"[{datetime.now()}] Unexpected error processing total_transactions for ID {submission_id}: {e}")
+                finally:
+                    cleanup_temp_files(
+                        local_path,
+                        vrn_file_path,
+                        f"{local_path}_clean.csv" if local_path else None,
+                    )
             
             cursor.close()
             conn.close()
             
         except Exception as e:
-            print(f"[{datetime.now()}] Error in process_total_transactions: {e}")
-            print(f"Traceback: {traceback.format_exc()}")
+            background_log(f"[{datetime.now()}] Error in process_total_transactions: {e}")
+            background_log(f"Traceback: {traceback.format_exc()}")
         
         # Wait 1 minute before next check
         time.sleep(60)
@@ -1218,7 +1248,7 @@ def process_revenue():
         try:
             conn = get_db_connection()
             if not conn:
-                print(f"[{datetime.now()}] Database connection failed (revenue)")
+                background_log(f"[{datetime.now()}] Database connection failed (revenue)")
                 time.sleep(60)
                 continue
             
@@ -1265,7 +1295,7 @@ def process_revenue():
                     
                     existing_row = cursor.fetchone()
                     if existing_row:
-                        print(f"[{datetime.now()}] SKIPPED: revenue already has value '{existing_row[1]}' "
+                        background_log(f"[{datetime.now()}] SKIPPED: revenue already has value '{existing_row[1]}' "
                               f"for entity_name='{entity_name}', date='{date}', shift='{shift}' "
                               f"(row id={existing_row[0]})")
                         # Mark current row as processed to prevent infinite retry
@@ -1278,7 +1308,7 @@ def process_revenue():
                         continue
                     
                     # Download the file
-                    print(f"[{datetime.now()}] Downloading ETC file for revenue calculation - ID {submission_id}: {entity_name}")
+                    background_log(f"[{datetime.now()}] Downloading ETC file for revenue calculation - ID {submission_id}: {entity_name}")
                     response = requests.get(etc_file_url, timeout=30)
                     response.raise_for_status()
                     
@@ -1306,7 +1336,7 @@ def process_revenue():
                     
                     # Process CSV files - extract revenue column and convert to Excel
                     if file_ext == ".csv":
-                        print(f"  [INFO] CSV detected - extracting revenue column and converting to Excel...")
+                        background_log(f"  [INFO] CSV detected - extracting revenue column and converting to Excel...")
                         try:
                             revenue_int = None
                             rows_processed = 0
@@ -1316,16 +1346,16 @@ def process_revenue():
                             
                             # If revenue is 0 or None, try secondary keywords
                             if (revenue_int is None or revenue_int == 0) and secondary_settlement_keywords:
-                                print(f"[{datetime.now()}] Revenue is 0 with primary keywords, trying secondary keywords...")
+                                background_log(f"[{datetime.now()}] Revenue is 0 with primary keywords, trying secondary keywords...")
                                 revenue_int, rows_processed = read_csv_with_revenue_header_detection(local_path, secondary_settlement_keywords, etc_file_path, None, None)
                             
                             # If revenue is still 0 or None, try tertiary keywords
                             if (revenue_int is None or revenue_int == 0) and tertiary_settlement_keywords:
-                                print(f"[{datetime.now()}] Revenue is 0 with secondary keywords, trying tertiary keywords...")
+                                background_log(f"[{datetime.now()}] Revenue is 0 with secondary keywords, trying tertiary keywords...")
                                 revenue_int, rows_processed = read_csv_with_revenue_header_detection(local_path, tertiary_settlement_keywords, etc_file_path, None, None)
                             
                             if revenue_int is None:
-                                print(f"[{datetime.now()}] Warning: Could not find settlement column for ID {submission_id}")
+                                background_log(f"[{datetime.now()}] Warning: Could not find settlement column for ID {submission_id}")
                                 # Mark as processed with NULL to prevent infinite retry
                                 try:
                                     cursor.execute("""
@@ -1335,11 +1365,11 @@ def process_revenue():
                                     """, (submission_id,))
                                     conn.commit()
                                 except (psycopg2.InterfaceError, psycopg2.OperationalError) as db_error:
-                                    print(f"[{datetime.now()}] Database connection error: {db_error}")
+                                    background_log(f"[{datetime.now()}] Database connection error: {db_error}")
                                     # Connection lost, break out of loop to reconnect
                                     break
                                 except Exception as db_error:
-                                    print(f"[{datetime.now()}] Failed to update database: {db_error}")
+                                    background_log(f"[{datetime.now()}] Failed to update database: {db_error}")
                             elif revenue_int > 0:
                                 # Update revenue column only if revenue > 0 - update only one row (first by id) for this combination
                                 try:
@@ -1363,19 +1393,19 @@ def process_revenue():
                                         """, (revenue_int, target_id))
                                         
                                         conn.commit()
-                                        print(f"[{datetime.now()}] Updated ID {target_id}: revenue = {revenue_int} (processed {rows_processed} rows) "
+                                        background_log(f"[{datetime.now()}] Updated ID {target_id}: revenue = {revenue_int} (processed {rows_processed} rows) "
                                               f"for entity_name='{entity_name}', date='{date}', shift='{shift}'")
                                     else:
-                                        print(f"[{datetime.now()}] WARNING: No row found to update for entity_name='{entity_name}', "
+                                        background_log(f"[{datetime.now()}] WARNING: No row found to update for entity_name='{entity_name}', "
                                               f"date='{date}', shift='{shift}'")
                                 except (psycopg2.InterfaceError, psycopg2.OperationalError) as db_error:
-                                    print(f"[{datetime.now()}] Database connection error: {db_error}")
+                                    background_log(f"[{datetime.now()}] Database connection error: {db_error}")
                                     # Connection lost, break out of loop to reconnect
                                     break
                                 except Exception as db_error:
-                                    print(f"[{datetime.now()}] Failed to update database: {db_error}")
+                                    background_log(f"[{datetime.now()}] Failed to update database: {db_error}")
                             else:
-                                print(f"[{datetime.now()}] Revenue is 0 for ID {submission_id}, marking as NULL")
+                                background_log(f"[{datetime.now()}] Revenue is 0 for ID {submission_id}, marking as NULL")
                                 # Mark as processed with NULL if revenue is 0
                                 try:
                                     cursor.execute("""
@@ -1385,29 +1415,29 @@ def process_revenue():
                                     """, (submission_id,))
                                     conn.commit()
                                 except (psycopg2.InterfaceError, psycopg2.OperationalError) as db_error:
-                                    print(f"[{datetime.now()}] Database connection error: {db_error}")
+                                    background_log(f"[{datetime.now()}] Database connection error: {db_error}")
                                     break
                                 except Exception as db_error:
-                                    print(f"[{datetime.now()}] Failed to update database: {db_error}")
+                                    background_log(f"[{datetime.now()}] Failed to update database: {db_error}")
                             
                             # Clean up CSV file and Excel file
                             if os.path.exists(local_path):
                                 try:
                                     os.remove(local_path)
-                                    print(f"  [INFO] Deleted CSV file: {local_path}")
+                                    background_log(f"  [INFO] Deleted CSV file: {local_path}")
                                 except Exception:
                                     pass
                             
                             if os.path.exists(etc_file_path):
                                 try:
                                     os.remove(etc_file_path)
-                                    print(f"  [INFO] Deleted Excel file: {etc_file_path}")
+                                    background_log(f"  [INFO] Deleted Excel file: {etc_file_path}")
                                 except Exception:
                                     pass
                             
                         except Exception as csv_error:
-                            print(f"  [ERROR] CSV processing failed: {csv_error}")
-                            print(f"Traceback: {traceback.format_exc()}")
+                            background_log(f"  [ERROR] CSV processing failed: {csv_error}")
+                            background_log(f"Traceback: {traceback.format_exc()}")
                             # Mark as processed with NULL to prevent infinite retry
                             try:
                                 cursor.execute("""
@@ -1417,11 +1447,11 @@ def process_revenue():
                                 """, (submission_id,))
                                 conn.commit()
                             except (psycopg2.InterfaceError, psycopg2.OperationalError) as db_error:
-                                print(f"[{datetime.now()}] Database connection error after CSV error: {db_error}")
+                                background_log(f"[{datetime.now()}] Database connection error after CSV error: {db_error}")
                                 # Connection lost, break out of loop to reconnect
                                 break
                             except Exception as db_error:
-                                print(f"[{datetime.now()}] Failed to update database after CSV error: {db_error}")
+                                background_log(f"[{datetime.now()}] Failed to update database after CSV error: {db_error}")
                             # Clean up and continue to next row
                             if os.path.exists(local_path):
                                 try:
@@ -1432,7 +1462,7 @@ def process_revenue():
                     
                     # Process Excel files
                     elif file_ext == ".xlsx":
-                        print(f"  [INFO] Excel file detected - processing...")
+                        background_log(f"  [INFO] Excel file detected - processing...")
                         try:
                             # Read Excel file using pandas
                             df = pd.read_excel(local_path, header=None)
@@ -1465,34 +1495,34 @@ def process_revenue():
                             rows_processed = 0
                             
                             if settlement_amount_col is not None:
-                                print(f"[{datetime.now()}] Found primary keyword '{found_keyword}' column at index {settlement_amount_col}")
+                                background_log(f"[{datetime.now()}] Found primary keyword '{found_keyword}' column at index {settlement_amount_col}")
                                 total_revenue, rows_processed = calculate_revenue_from_column(df, settlement_amount_col, settlement_keywords)
                                 revenue_int = int(total_revenue)
-                                print(f"[{datetime.now()}] Calculated revenue with primary keywords: {revenue_int}")
+                                background_log(f"[{datetime.now()}] Calculated revenue with primary keywords: {revenue_int}")
                             
                             # If revenue is 0 or None, try secondary keywords
                             if (revenue_int is None or revenue_int == 0) and secondary_settlement_keywords:
-                                print(f"[{datetime.now()}] Revenue is 0 with primary keywords, trying secondary keywords...")
+                                background_log(f"[{datetime.now()}] Revenue is 0 with primary keywords, trying secondary keywords...")
                                 settlement_amount_col, found_keyword, header_row = find_column_for_keywords(secondary_settlement_keywords)
                                 if settlement_amount_col is not None:
-                                    print(f"[{datetime.now()}] Found secondary keyword '{found_keyword}' column at index {settlement_amount_col}")
+                                    background_log(f"[{datetime.now()}] Found secondary keyword '{found_keyword}' column at index {settlement_amount_col}")
                                     total_revenue, rows_processed = calculate_revenue_from_column(df, settlement_amount_col, secondary_settlement_keywords)
                                     revenue_int = int(total_revenue)
-                                    print(f"[{datetime.now()}] Calculated revenue with secondary keywords: {revenue_int}")
+                                    background_log(f"[{datetime.now()}] Calculated revenue with secondary keywords: {revenue_int}")
                             
                             # If revenue is still 0 or None, try tertiary keywords
                             if (revenue_int is None or revenue_int == 0) and tertiary_settlement_keywords:
-                                print(f"[{datetime.now()}] Revenue is 0 with secondary keywords, trying tertiary keywords...")
+                                background_log(f"[{datetime.now()}] Revenue is 0 with secondary keywords, trying tertiary keywords...")
                                 settlement_amount_col, found_keyword, header_row = find_column_for_keywords(tertiary_settlement_keywords)
                                 if settlement_amount_col is not None:
-                                    print(f"[{datetime.now()}] Found tertiary keyword '{found_keyword}' column at index {settlement_amount_col}")
+                                    background_log(f"[{datetime.now()}] Found tertiary keyword '{found_keyword}' column at index {settlement_amount_col}")
                                     total_revenue, rows_processed = calculate_revenue_from_column(df, settlement_amount_col, tertiary_settlement_keywords)
                                     revenue_int = int(total_revenue)
-                                    print(f"[{datetime.now()}] Calculated revenue with tertiary keywords: {revenue_int}")
+                                    background_log(f"[{datetime.now()}] Calculated revenue with tertiary keywords: {revenue_int}")
                             
                             if settlement_amount_col is None:
                                 all_keywords = settlement_keywords + (secondary_settlement_keywords if secondary_settlement_keywords else []) + (tertiary_settlement_keywords if tertiary_settlement_keywords else [])
-                                print(f"[{datetime.now()}] Warning: Could not find any settlement/revenue column (keywords: {all_keywords}) for ID {submission_id}")
+                                background_log(f"[{datetime.now()}] Warning: Could not find any settlement/revenue column (keywords: {all_keywords}) for ID {submission_id}")
                                 # Mark as processed with NULL to prevent infinite retry
                                 try:
                                     cursor.execute("""
@@ -1502,11 +1532,11 @@ def process_revenue():
                                     """, (submission_id,))
                                     conn.commit()
                                 except (psycopg2.InterfaceError, psycopg2.OperationalError) as db_error:
-                                    print(f"[{datetime.now()}] Database connection error: {db_error}")
+                                    background_log(f"[{datetime.now()}] Database connection error: {db_error}")
                                     # Connection lost, break out of loop to reconnect
                                     break
                                 except Exception as db_error:
-                                    print(f"[{datetime.now()}] Failed to update database: {db_error}")
+                                    background_log(f"[{datetime.now()}] Failed to update database: {db_error}")
                             elif revenue_int > 0:
                                 # Update revenue column only if revenue > 0 - update only one row (first by id) for this combination
                                 try:
@@ -1530,21 +1560,21 @@ def process_revenue():
                                         """, (revenue_int, target_id))
                                         
                                         conn.commit()
-                                        print(f"[{datetime.now()}] Updated ID {target_id}: revenue = {revenue_int} (processed {rows_processed} rows) "
+                                        background_log(f"[{datetime.now()}] Updated ID {target_id}: revenue = {revenue_int} (processed {rows_processed} rows) "
                                               f"for entity_name='{entity_name}', date='{date}', shift='{shift}'")
                                     else:
-                                        print(f"[{datetime.now()}] WARNING: No row found to update for entity_name='{entity_name}', "
+                                        background_log(f"[{datetime.now()}] WARNING: No row found to update for entity_name='{entity_name}', "
                                               f"date='{date}', shift='{shift}'")
                                 except (psycopg2.InterfaceError, psycopg2.OperationalError) as db_error:
-                                    print(f"[{datetime.now()}] Database connection error: {db_error}")
+                                    background_log(f"[{datetime.now()}] Database connection error: {db_error}")
                                     # Connection lost, break out of loop to reconnect
                                     break
                                 except Exception as db_error:
-                                    print(f"[{datetime.now()}] Failed to update database: {db_error}")
+                                    background_log(f"[{datetime.now()}] Failed to update database: {db_error}")
                                     if "cursor already closed" in str(db_error) or "connection" in str(db_error).lower():
                                         break
                             else:
-                                print(f"[{datetime.now()}] Revenue is 0 for ID {submission_id}, marking as NULL")
+                                background_log(f"[{datetime.now()}] Revenue is 0 for ID {submission_id}, marking as NULL")
                                 # Mark as processed with NULL if revenue is 0
                                 try:
                                     cursor.execute("""
@@ -1554,22 +1584,22 @@ def process_revenue():
                                     """, (submission_id,))
                                     conn.commit()
                                 except (psycopg2.InterfaceError, psycopg2.OperationalError) as db_error:
-                                    print(f"[{datetime.now()}] Database connection error: {db_error}")
+                                    background_log(f"[{datetime.now()}] Database connection error: {db_error}")
                                     break
                                 except Exception as db_error:
-                                    print(f"[{datetime.now()}] Failed to update database: {db_error}")
+                                    background_log(f"[{datetime.now()}] Failed to update database: {db_error}")
                             
                             # Clean up Excel file
                             if os.path.exists(local_path):
                                 try:
                                     os.remove(local_path)
-                                    print(f"  [INFO] Deleted Excel file: {local_path}")
+                                    background_log(f"  [INFO] Deleted Excel file: {local_path}")
                                 except Exception:
                                     pass
                                     
                         except Exception as excel_error:
-                            print(f"  [ERROR] Excel processing failed: {excel_error}")
-                            print(f"Traceback: {traceback.format_exc()}")
+                            background_log(f"  [ERROR] Excel processing failed: {excel_error}")
+                            background_log(f"Traceback: {traceback.format_exc()}")
                             # Mark as processed with NULL to prevent infinite retry
                             try:
                                 cursor.execute("""
@@ -1579,11 +1609,11 @@ def process_revenue():
                                 """, (submission_id,))
                                 conn.commit()
                             except (psycopg2.InterfaceError, psycopg2.OperationalError) as db_error:
-                                print(f"[{datetime.now()}] Database connection error after Excel error: {db_error}")
+                                background_log(f"[{datetime.now()}] Database connection error after Excel error: {db_error}")
                                 # Connection lost, break out of loop to reconnect
                                 break
                             except Exception as db_error:
-                                print(f"[{datetime.now()}] Failed to update database after Excel error: {db_error}")
+                                background_log(f"[{datetime.now()}] Failed to update database after Excel error: {db_error}")
                             # Clean up and continue to next row
                             if os.path.exists(local_path):
                                 try:
@@ -1598,7 +1628,7 @@ def process_revenue():
                             continue
                     
                     else:
-                        print(f"  [WARN] Unknown file extension {file_ext}, skipping")
+                        background_log(f"  [WARN] Unknown file extension {file_ext}, skipping")
                         # Clean up downloaded file if it exists
                         if os.path.exists(local_path):
                             try:
@@ -1608,7 +1638,7 @@ def process_revenue():
                         continue
                 
                 except requests.exceptions.RequestException as e:
-                    print(f"[{datetime.now()}] Error downloading ETC file for revenue - ID {submission_id}: {e}")
+                    background_log(f"[{datetime.now()}] Error downloading ETC file for revenue - ID {submission_id}: {e}")
                     # Clean up temp files if they exist
                     if 'local_path' in locals() and os.path.exists(local_path):
                         try:
@@ -1621,7 +1651,7 @@ def process_revenue():
                         except Exception:
                             pass
                 except Exception as e:
-                    print(f"[{datetime.now()}] Unexpected error processing revenue for ID {submission_id}: {e}")
+                    background_log(f"[{datetime.now()}] Unexpected error processing revenue for ID {submission_id}: {e}")
                     # Clean up temp files if they exist
                     if 'local_path' in locals() and os.path.exists(local_path):
                         try:
@@ -1638,8 +1668,8 @@ def process_revenue():
             conn.close()
             
         except Exception as e:
-            print(f"[{datetime.now()}] Error in process_revenue: {e}")
-            print(f"Traceback: {traceback.format_exc()}")
+            background_log(f"[{datetime.now()}] Error in process_revenue: {e}")
+            background_log(f"Traceback: {traceback.format_exc()}")
         
         # Wait 1 minute before next check
         time.sleep(60)
@@ -1650,32 +1680,44 @@ def start_background_task():
     # Start process_exceptions thread
     # thread1 = threading.Thread(target=process_exceptions, daemon=True)
     # thread1.start()
-    # print("Background task (process_exceptions) started")
+    # background_log("Background task (process_exceptions) started")
     
     # # Start process_exception_values thread
     # thread2 = threading.Thread(target=process_exception_values, daemon=True)
     # thread2.start()
-    # print("Background task (process_exception_values) started")
+    # background_log("Background task (process_exception_values) started")
     
     # Start cleanup_duplicate_total_transactions thread
-    thread_cleanup = threading.Thread(target=cleanup_duplicate_total_transactions, daemon=True)
+    thread_cleanup = threading.Thread(
+        target=_run_background_job,
+        args=(cleanup_duplicate_total_transactions,),
+        daemon=True,
+    )
     thread_cleanup.start()
-    print("Background task (cleanup_duplicate_total_transactions) started")
+    background_log("Background task (cleanup_duplicate_total_transactions) started")
     
     # Start cleanup_duplicate_revenue thread
-    thread_cleanup_revenue = threading.Thread(target=cleanup_duplicate_revenue, daemon=True)
+    thread_cleanup_revenue = threading.Thread(
+        target=_run_background_job,
+        args=(cleanup_duplicate_revenue,),
+        daemon=True,
+    )
     thread_cleanup_revenue.start()
-    print("Background task (cleanup_duplicate_revenue) started")
+    background_log("Background task (cleanup_duplicate_revenue) started")
     
     # Start process_total_transactions thread
-    thread3 = threading.Thread(target=process_total_transactions, daemon=True)
+    thread3 = threading.Thread(
+        target=_run_background_job,
+        args=(process_total_transactions,),
+        daemon=True,
+    )
     thread3.start()
-    print("Background task (process_total_transactions) started")
+    background_log("Background task (process_total_transactions) started")
     
     # Start process_revenue thread
-    # thread4 = threading.Thread(target=process_revenue, daemon=True)
-    # thread4.start()
-    # print("Background task (process_revenue) started")
+    thread4 = threading.Thread(target=process_revenue, daemon=True)
+    thread4.start()
+    background_log("Background task (process_revenue) started")
 
 
 # ==================== FLASK ROUTES ====================

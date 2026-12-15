@@ -893,9 +893,9 @@ if __name__ == '__main__':
     if os.environ.get('WERKZEUG_RUN_MAIN') != 'true':
         initialize_app()
     
-    # start_reminder_scheduler()
+    start_reminder_scheduler()
 
-    # start_background_task()
+    start_background_task()
 
     create_dashboard_routes(app)
     
