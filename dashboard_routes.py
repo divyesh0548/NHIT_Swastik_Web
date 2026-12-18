@@ -8,6 +8,7 @@ import threading
 import time
 import traceback
 import shutil
+import warnings
 from datetime import datetime
 from flask import Flask, jsonify, render_template, request
 from functools import wraps
@@ -15,6 +16,13 @@ from dotenv import load_dotenv
 from plaza_rates import get_plaza_rate, should_process_entity, get_plaza_round
 
 load_dotenv()
+
+warnings.filterwarnings(
+    "ignore",
+    message=r"Workbook contains no default style, apply openpyxl's default",
+    category=UserWarning,
+    module=r"openpyxl\.styles\.stylesheet",
+)
 
 BACKGROUND_JOB_LOGS = os.getenv("BACKGROUND_JOB_LOGS", "true").strip().lower() not in {
     "0", "false", "no", "off"
@@ -1046,7 +1054,7 @@ def process_total_transactions():
             
             rows = cursor.fetchall()
             
-            for row in rows:
+            for row_index, row in enumerate(rows, start=1):
                 submission_id = row[0]
                 vrn_file_url = row[1]
                 entity_name = row[2]
@@ -1230,6 +1238,9 @@ def process_total_transactions():
                         vrn_file_path,
                         f"{local_path}_clean.csv" if local_path else None,
                     )
+                    if row_index % 2 == 0 and row_index < len(rows):
+                        background_log("Processed 2 transaction records; pausing for 60 seconds.")
+                        time.sleep(60)
             
             cursor.close()
             conn.close()
@@ -1272,13 +1283,15 @@ def process_revenue():
             
             rows = cursor.fetchall()
             
-            for row in rows:
+            for row_index, row in enumerate(rows, start=1):
                 submission_id = row[0]
                 etc_file_url = row[1]
                 entity_name = row[2]
                 date = row[3]
                 shift = row[4]
-                
+
+                local_path = None
+                etc_file_path = None
                 try:
                     # Check if revenue already has a value in any row for this combination
                     cursor.execute("""
@@ -1420,21 +1433,6 @@ def process_revenue():
                                 except Exception as db_error:
                                     background_log(f"[{datetime.now()}] Failed to update database: {db_error}")
                             
-                            # Clean up CSV file and Excel file
-                            if os.path.exists(local_path):
-                                try:
-                                    os.remove(local_path)
-                                    background_log(f"  [INFO] Deleted CSV file: {local_path}")
-                                except Exception:
-                                    pass
-                            
-                            if os.path.exists(etc_file_path):
-                                try:
-                                    os.remove(etc_file_path)
-                                    background_log(f"  [INFO] Deleted Excel file: {etc_file_path}")
-                                except Exception:
-                                    pass
-                            
                         except Exception as csv_error:
                             background_log(f"  [ERROR] CSV processing failed: {csv_error}")
                             background_log(f"Traceback: {traceback.format_exc()}")
@@ -1452,12 +1450,6 @@ def process_revenue():
                                 break
                             except Exception as db_error:
                                 background_log(f"[{datetime.now()}] Failed to update database after CSV error: {db_error}")
-                            # Clean up and continue to next row
-                            if os.path.exists(local_path):
-                                try:
-                                    os.remove(local_path)
-                                except Exception:
-                                    pass
                             continue
                     
                     # Process Excel files
@@ -1589,14 +1581,6 @@ def process_revenue():
                                 except Exception as db_error:
                                     background_log(f"[{datetime.now()}] Failed to update database: {db_error}")
                             
-                            # Clean up Excel file
-                            if os.path.exists(local_path):
-                                try:
-                                    os.remove(local_path)
-                                    background_log(f"  [INFO] Deleted Excel file: {local_path}")
-                                except Exception:
-                                    pass
-                                    
                         except Exception as excel_error:
                             background_log(f"  [ERROR] Excel processing failed: {excel_error}")
                             background_log(f"Traceback: {traceback.format_exc()}")
@@ -1614,55 +1598,21 @@ def process_revenue():
                                 break
                             except Exception as db_error:
                                 background_log(f"[{datetime.now()}] Failed to update database after Excel error: {db_error}")
-                            # Clean up and continue to next row
-                            if os.path.exists(local_path):
-                                try:
-                                    os.remove(local_path)
-                                except Exception:
-                                    pass
-                            if 'etc_file_path' in locals() and os.path.exists(etc_file_path):
-                                try:
-                                    os.remove(etc_file_path)
-                                except Exception:
-                                    pass
                             continue
                     
                     else:
                         background_log(f"  [WARN] Unknown file extension {file_ext}, skipping")
-                        # Clean up downloaded file if it exists
-                        if os.path.exists(local_path):
-                            try:
-                                os.remove(local_path)
-                            except Exception:
-                                pass
                         continue
                 
                 except requests.exceptions.RequestException as e:
                     background_log(f"[{datetime.now()}] Error downloading ETC file for revenue - ID {submission_id}: {e}")
-                    # Clean up temp files if they exist
-                    if 'local_path' in locals() and os.path.exists(local_path):
-                        try:
-                            os.remove(local_path)
-                        except Exception:
-                            pass
-                    if 'etc_file_path' in locals() and os.path.exists(etc_file_path):
-                        try:
-                            os.remove(etc_file_path)
-                        except Exception:
-                            pass
                 except Exception as e:
                     background_log(f"[{datetime.now()}] Unexpected error processing revenue for ID {submission_id}: {e}")
-                    # Clean up temp files if they exist
-                    if 'local_path' in locals() and os.path.exists(local_path):
-                        try:
-                            os.remove(local_path)
-                        except Exception:
-                            pass
-                    if 'etc_file_path' in locals() and os.path.exists(etc_file_path):
-                        try:
-                            os.remove(etc_file_path)
-                        except Exception:
-                            pass
+                finally:
+                    cleanup_temp_files(local_path, etc_file_path)
+                    if row_index % 2 == 0 and row_index < len(rows):
+                        background_log("Processed 2 revenue records; pausing for 60 seconds.")
+                        time.sleep(60)
             
             cursor.close()
             conn.close()
